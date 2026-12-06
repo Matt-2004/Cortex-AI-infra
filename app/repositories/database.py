@@ -1,7 +1,7 @@
 """
 database.py: the Postgres connection pool, created once and shared by the repositories.
 
-The database is the Render Postgres in DATABASE_URL, shared with the backend. pgvector values are
+The database is the Render Postgres in CORTEX_AI_DATABASE_URL, shared with the backend. pgvector values are
 read and written as lists / numpy arrays (pgvector's asyncpg codec, set on every connection).
 
 RETURNS
@@ -20,6 +20,8 @@ _pool: asyncpg.Pool | None = None
 async def pool() -> asyncpg.Pool:
     global _pool
     if _pool is None:
+        if not config.PG_DSN:
+            raise RuntimeError("CORTEX_AI_DATABASE_URL is not set.")
         _pool = await asyncpg.create_pool(
             config.PG_DSN, min_size=1, max_size=5,
             init=register_vector,

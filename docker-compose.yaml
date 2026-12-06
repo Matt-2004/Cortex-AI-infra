@@ -5,7 +5,7 @@ services:
     ports:
       - "8000:8000"
     # secrets/settings at run time; .env is not copied into the image. The database is the Render
-    # Postgres in DATABASE_URL, files come from S3 and ingestion jobs from SQS (Sqs__*, S3__*).
+    # Postgres in CORTEX_AI_DATABASE_URL, files come from S3 and ingestion jobs from SQS (Sqs__*, S3__*).
     env_file: .env
     # environment:
     #   OLLAMA_URL: http://host.docker.internal:11434   # Ollama running on the Mac (local embeddings)

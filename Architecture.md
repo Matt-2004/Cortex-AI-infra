@@ -93,7 +93,7 @@ Owned by the .NET backend's EF Core migrations on Render PostgreSQL (`pgvector` 
 app/
   main.py                       FastAPI app, CORS, ServiceError handler, /health, worker lifespan
   core/
-    config.py                   Environment-driven settings (DATABASE_URL, S3__*, Sqs__*, models)
+    config.py                   Environment-driven settings (CORTEX_AI_DATABASE_URL, S3__*, Sqs__*, models)
     clients.py                  AsyncGroq & VoyageEmbedding singletons
     aws.py                      Cached boto3 S3 and SQS clients (standard retries)
     errors.py                   ServiceError(status, message)

@@ -2,7 +2,7 @@
 main.py: builds the FastAPI app: CORS, routers, error handling, shutdown.
 
 Run:   uvicorn app.main:app --reload --port 8000
-Needs: DATABASE_URL (Render Postgres + pgvector), GROQ_API_KEY (answers), VOYAGE_API_KEY (embeddings)
+Needs: CORTEX_AI_DATABASE_URL (Render Postgres + pgvector), GROQ_API_KEY (answers), VOYAGE_API_KEY (embeddings)
        Sqs__* / S3__* for ingestion jobs from the backend (workers/ingestion.py, started here)
 
 Folders, in the order a request goes through them (each file's header says what it receives and returns):

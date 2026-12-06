@@ -31,45 +31,26 @@ VOYAGE_API_KEY = os.getenv("VOYAGE_API_KEY")
 VOYAGE_MODEL = os.getenv("VOYAGE_MODEL") or "voyage-4"
 EMBED_DIM = int(os.getenv("EMBED_DIM") or 1024)  # 256, 512, 1024 or 2048; all chunks must use one size
 
-# Postgres + pgvector (Render, shared with the backend). CORTEX_AI_DATABASE_URL (or DATABASE_URL)
-# takes either form:
-#   postgresql://user:password@host:5432/db?sslmode=require
-#   Host=host;Port=5432;Database=db;Username=user;Password=password;SSL Mode=Require   (.NET / Npgsql)
-_NPGSQL_KEYS = {"host": "host", "server": "host", "port": "port", "database": "database",
-                "username": "user", "user id": "user", "userid": "user", "user": "user",
-                "password": "password", "ssl mode": "sslmode", "sslmode": "sslmode"}
-
-
-def _parse_database_url(value: str) -> dict:
-    if "://" in value:
-        url = urlsplit(value)
-        query = dict(parse_qsl(url.query))
-        return {"host": url.hostname, "port": url.port or 5432, "database": url.path.lstrip("/"),
-                "user": unquote(url.username or ""), "password": unquote(url.password or ""),
-                "sslmode": query.get("sslmode") or query.get("ssl")}
-    parts = {}
-    for item in value.split(";"):
-        key, _, val = item.partition("=")
-        if key.strip().lower() in _NPGSQL_KEYS:
-            parts[_NPGSQL_KEYS[key.strip().lower()]] = val.strip()
-    return {**parts, "port": int(parts.get("port") or 5432)}
+# Postgres + pgvector (Render, shared with the backend).
+# Expected format: postgresql://user:password@host:5432/database?sslmode=require
+def _parse_database_url(value: str) -> tuple[str, str]:
+    url = urlsplit(value)
+    if url.scheme not in ("postgresql", "postgres") or not url.hostname or not url.path.lstrip("/"):
+        raise RuntimeError(
+            "Invalid CORTEX_AI_DATABASE_URL. Expected format: "
+            "postgresql://user:password@host:5432/database?sslmode=require"
+        )
+    query = dict(parse_qsl(url.query))
+    sslmode = (_env("PG_SSLMODE") or query.get("sslmode") or query.get("ssl") or "require").lower()
+    user = quote(unquote(url.username or ""), safe="")
+    password = quote(unquote(url.password or ""), safe="")
+    database = quote(url.path.lstrip("/"), safe="")
+    dsn = f"postgresql://{user}:{password}@{url.hostname}:{url.port or 5432}/{database}?{urlencode({'sslmode': sslmode})}"
+    return dsn, url.hostname
 
 
 _database_url = _env("CORTEX_AI_DATABASE_URL", "DATABASE_URL")
-_db = _parse_database_url(_database_url) if _database_url else {
-    # no CORTEX_AI_DATABASE_URL / DATABASE_URL: a local Postgres, set piece by piece
-    "host": _env("PG_HOST", default="localhost"),
-    "port": int(_env("PG_PORT", default="5433")),
-    "database": _env("PG_DATABASE", default="cortex"),
-    "user": _env("PG_USER", default="cortex_admin"),
-    "password": _env("PG_PASSWORD", default="cortex_dev_password"),
-}
-# "prefer" uses TLS when the server offers it (Render does), so it suits Render and a local Postgres
-PG_SSLMODE = (_env("PG_SSLMODE") or _db.get("sslmode") or "prefer").lower()
-_auth = f"{quote(_db['user'], safe='')}:{quote(_db['password'], safe='')}"
-_where = f"{_db['host']}:{_db['port']}/{quote(_db['database'], safe='')}"
-PG_DSN = f"postgresql://{_auth}@{_where}?{urlencode({'sslmode': PG_SSLMODE})}"
-PG_HOST = _db["host"]  # for logs; never log PG_DSN, it holds the password
+PG_DSN, PG_HOST = _parse_database_url(_database_url) if _database_url else (None, None)
 
 # The backend's tables (EF Core migrations own them): documents are its rows, chunks are written
 # here, one row per chunk, and every search is limited to one organization_id.

@@ -68,7 +68,7 @@ requirements.txt
 
 ```bash
 # 1. Configure .env:
-#    DATABASE_URL (Render Postgres), GROQ_API_KEY, VOYAGE_API_KEY, EMBED_DIM,
+#    CORTEX_AI_DATABASE_URL (Render Postgres), GROQ_API_KEY, VOYAGE_API_KEY, EMBED_DIM,
 #    S3__BucketName / S3__Region / S3__AccessKeyId / S3__SecretAccessKey,
 #    Sqs__JobsQueueUrl / Sqs__ResultsQueueUrl / Sqs__Region / Sqs__AccessKeyId / Sqs__SecretAccessKey
 
@@ -205,8 +205,8 @@ Response: `text/event-stream`, events in this order:
 
 | Variable | Default |
 |---|---|
-| `CORTEX_AI_DATABASE_URL` (`DATABASE_URL`) | Render Postgres URL (`postgresql://...` or `.NET` `Host=...;Port=...;Database=...;Username=...;Password=...`) |
-| `PG_SSLMODE` | `prefer` (or `sslmode` from `DATABASE_URL`) |
+| `CORTEX_AI_DATABASE_URL` | Render Postgres URL (`postgresql://user:password@host:5432/database?sslmode=require`); `DATABASE_URL` is accepted as fallback |
+| `PG_SSLMODE` | `require` (or `sslmode` from `CORTEX_AI_DATABASE_URL`) |
 | `GROQ_API_KEY` | required |
 | `GROQ_LLM_MODEL` | `openai/gpt-oss-20b` |
 | `VOYAGE_API_KEY` | required |
