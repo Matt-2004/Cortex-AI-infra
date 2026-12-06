@@ -1,0 +1,24 @@
+# ── API ─────────────────────────────────────────────────────
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart>=0.0.9
+pydantic>=2.7
+python-dotenv>=1.0
+
+# ── LLM + Embeddings + Chunking ─────────────────────────────
+groq>=1.0
+llama-index-core>=0.14
+llama-index-embeddings-voyageai>=0.8
+voyageai>=0.3.7,<0.4   # listed because the line above doesn't install it on Python 3.13
+langchain-text-splitters>=1.0
+
+# ── Document loaders (PDF, DOCX) ────────────────────────────
+pymupdf>=1.24
+python-docx>=1.1
+
+# ── Vector store: PostgreSQL + pgvector ─────────────────────
+asyncpg>=0.30
+pgvector>=0.3
+
+# ── AWS: ingestion jobs (SQS) and uploaded files (S3) ───────
+boto3>=1.35

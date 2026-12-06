@@ -1,0 +1,14 @@
+# secrets: passed at run time by docker-compose (env_file), never baked into the image
+.env
+
+# not needed by the API
+__pycache__/
+**/__pycache__/
+.ipynb_checkpoints/
+.virtual_documents/
+.vscode/
+*.ipynb
+crawler/
+.cortex_search_urls.json
+results.json
+*.pdf

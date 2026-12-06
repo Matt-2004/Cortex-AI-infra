@@ -1,0 +1,31 @@
+{
+  "masmax.vercel.app": {
+    "template": "https://masmax.vercel.app/search/{q}",
+    "source": "json",
+    "works": true,
+    "detail": [
+      "id",
+      "https://masmax.vercel.app/movie/{id}"
+    ]
+  },
+  "aulathailand.com": {
+    "template": "https://aulathailand.com/?s={q}&post_type=product&dgwt_wcas=1",
+    "source": "dom",
+    "works": true
+  },
+  "127.0.0.1:8765": {
+    "template": "http://127.0.0.1:8765/search?q={q}",
+    "source": "dom",
+    "works": true
+  },
+  "www.lazada.co.th": {
+    "template": "https://www.lazada.co.th/catalog/?spm=a2o4m.homepage.search.d_go&q={q}",
+    "source": "json",
+    "works": null
+  },
+  "lazada.co.th": {
+    "template": "https://www.lazada.co.th/catalog/?spm=a2o4m.homepage.search.d_go&q={q}",
+    "source": "json",
+    "works": null
+  }
+}
