@@ -205,7 +205,7 @@ Response: `text/event-stream`, events in this order:
 
 | Variable | Default |
 |---|---|
-| `DATABASE_URL` | Render Postgres URL (`postgresql://...` or `.NET` `Host=...;Port=...;Database=...;Username=...;Password=...`) |
+| `CORTEX_AI_DATABASE_URL` (`DATABASE_URL`) | Render Postgres URL (`postgresql://...` or `.NET` `Host=...;Port=...;Database=...;Username=...;Password=...`) |
 | `PG_SSLMODE` | `prefer` (or `sslmode` from `DATABASE_URL`) |
 | `GROQ_API_KEY` | required |
 | `GROQ_LLM_MODEL` | `openai/gpt-oss-20b` |

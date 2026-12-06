@@ -31,7 +31,8 @@ VOYAGE_API_KEY = os.getenv("VOYAGE_API_KEY")
 VOYAGE_MODEL = os.getenv("VOYAGE_MODEL") or "voyage-4"
 EMBED_DIM = int(os.getenv("EMBED_DIM") or 1024)  # 256, 512, 1024 or 2048; all chunks must use one size
 
-# Postgres + pgvector (Render, shared with the backend). DATABASE_URL takes either form:
+# Postgres + pgvector (Render, shared with the backend). CORTEX_AI_DATABASE_URL (or DATABASE_URL)
+# takes either form:
 #   postgresql://user:password@host:5432/db?sslmode=require
 #   Host=host;Port=5432;Database=db;Username=user;Password=password;SSL Mode=Require   (.NET / Npgsql)
 _NPGSQL_KEYS = {"host": "host", "server": "host", "port": "port", "database": "database",
@@ -54,8 +55,9 @@ def _parse_database_url(value: str) -> dict:
     return {**parts, "port": int(parts.get("port") or 5432)}
 
 
-_db = _parse_database_url(_env("DATABASE_URL", default="")) if _env("DATABASE_URL") else {
-    # no DATABASE_URL: a local Postgres, set piece by piece
+_database_url = _env("CORTEX_AI_DATABASE_URL", "DATABASE_URL")
+_db = _parse_database_url(_database_url) if _database_url else {
+    # no CORTEX_AI_DATABASE_URL / DATABASE_URL: a local Postgres, set piece by piece
     "host": _env("PG_HOST", default="localhost"),
     "port": int(_env("PG_PORT", default="5433")),
     "database": _env("PG_DATABASE", default="cortex"),
