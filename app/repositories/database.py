@@ -21,7 +21,7 @@ async def pool() -> asyncpg.Pool:
     global _pool
     if _pool is None:
         if not config.PG_DSN:
-            raise RuntimeError("CORTEX_AI_DATABASE_URL is not set.")
+            raise RuntimeError("Host env var is not set.")
         _pool = await asyncpg.create_pool(
             config.PG_DSN, min_size=1, max_size=5,
             init=register_vector,

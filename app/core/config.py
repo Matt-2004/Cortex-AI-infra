@@ -6,7 +6,7 @@ RETURNS   constants imported by the rest of the app; nothing here talks to a ser
 """
 
 import os
-from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit
+from urllib.parse import quote, urlsplit
 
 
 def _env(*names: str, default: str | None = None) -> str | None:
@@ -21,36 +21,41 @@ def _env(*names: str, default: str | None = None) -> str | None:
 GROQ_LLM_MODEL_API_KEY = os.getenv("GROQ_API_KEY")
 GROQ_LLM_MODEL = os.getenv("GROQ_LLM_MODEL") or "openai/gpt-oss-20b"
 
-# Embeddings: local Ollama (to switch back, also see clients.py)
-# OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
-# EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
-# EMBED_DIM = 768  # nomic-embed-text
-
 # Embeddings: Voyage AI
 VOYAGE_API_KEY = os.getenv("VOYAGE_API_KEY")
 VOYAGE_MODEL = os.getenv("VOYAGE_MODEL") or "voyage-4"
 EMBED_DIM = int(os.getenv("EMBED_DIM") or 1024)  # 256, 512, 1024 or 2048; all chunks must use one size
 
 # Postgres + pgvector (Render, shared with the backend).
-# Expected format: postgresql://user:password@host:5432/database?sslmode=require
-def _parse_database_url(value: str) -> tuple[str, str]:
-    url = urlsplit(value)
-    if url.scheme not in ("postgresql", "postgres") or not url.hostname or not url.path.lstrip("/"):
-        raise RuntimeError(
-            "Invalid CORTEX_AI_DATABASE_URL. Expected format: "
-            "postgresql://user:password@host:5432/database?sslmode=require"
-        )
-    query = dict(parse_qsl(url.query))
-    sslmode = (_env("PG_SSLMODE") or query.get("sslmode") or query.get("ssl") or "require").lower()
-    user = quote(unquote(url.username or ""), safe="")
-    password = quote(unquote(url.password or ""), safe="")
-    database = quote(url.path.lstrip("/"), safe="")
-    dsn = f"postgresql://{user}:{password}@{url.hostname}:{url.port or 5432}/{database}?{urlencode({'sslmode': sslmode})}"
-    return dsn, url.hostname
+# Reads the `Host` env var directly, e.g.:
+#   Host=dpg-xxx.singapore-postgres.render.com;Port=5432;Database=...;Username=...;Password=...;
+def _dsn_from_host(raw: str | None) -> tuple[str | None, str | None]:
+    if not raw:
+        return None, None
+    if "://" in raw:
+        return raw, urlsplit(raw).hostname
+    parts = {}
+    for i, item in enumerate(raw.split(";")):
+        item = item.strip()
+        if not item:
+            continue
+        if "=" not in item:
+            if i == 0:
+                parts["host"] = item
+            continue
+        k, _, v = item.partition("=")
+        parts[k.strip().lower()] = v.strip()
+    host = parts.get("host") or parts.get("server")
+    port = parts.get("port") or "5432"
+    db = parts.get("database") or ""
+    user = parts.get("username") or parts.get("user") or parts.get("user id") or ""
+    pwd = parts.get("password") or ""
+    sslmode = (parts.get("ssl mode") or parts.get("sslmode") or "require").lower()
+    dsn = f"postgresql://{quote(user, safe='')}:{quote(pwd, safe='')}@{host}:{port}/{quote(db, safe='')}?sslmode={sslmode}"
+    return dsn, host
 
 
-_database_url = _env("CORTEX_AI_DATABASE_URL", "DATABASE_URL")
-PG_DSN, PG_HOST = _parse_database_url(_database_url) if _database_url else (None, None)
+PG_DSN, PG_HOST = _dsn_from_host(_env("Host"))
 
 # The backend's tables (EF Core migrations own them): documents are its rows, chunks are written
 # here, one row per chunk, and every search is limited to one organization_id.
@@ -80,7 +85,6 @@ WORKER_VISIBILITY_SECONDS = int(_env("WORKER_VISIBILITY_SECONDS", default="120")
 
 # Ingestion
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
-MAX_PAGE_BYTES = 5 * 1024 * 1024
 TEXT_FILE_TYPES = {".txt": "txt", ".md": "md"}
 DOCX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "400"))  # characters
