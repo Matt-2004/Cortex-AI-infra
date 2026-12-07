@@ -84,7 +84,7 @@ WORKER_MAX_ATTEMPTS = int(_env("WORKER_MAX_ATTEMPTS", default="3"))       # trie
 WORKER_VISIBILITY_SECONDS = int(_env("WORKER_VISIBILITY_SECONDS", default="120"))  # renewed while working
 
 # Ingestion
-MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 TEXT_FILE_TYPES = {".txt": "txt", ".md": "md"}
 DOCX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "400"))  # characters

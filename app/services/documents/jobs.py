@@ -107,13 +107,13 @@ def _file_name(job: Job, content_type: str | None) -> str:
 
 async def run(job: Job) -> dict:
     if job.size_bytes and job.size_bytes > MAX_UPLOAD_BYTES:
-        raise ServiceError(413, "That file is larger than 20 MB.")
+        raise ServiceError(413, f"That file is larger than {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
     try:
         data, content_type = await files.download(job.key, job.bucket, MAX_UPLOAD_BYTES)
     except files.FileNotFound as e:
         raise ServiceError(404, str(e))
     except files.FileTooLarge:
-        raise ServiceError(413, "That file is larger than 20 MB.")
+        raise ServiceError(413, f"That file is larger than {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
 
     name = _file_name(job, content_type)
     return await ingestion.ingest(

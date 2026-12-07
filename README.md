@@ -133,7 +133,7 @@ The worker consumes from `Sqs__JobsQueueUrl` and publishes outcomes to `Sqs__Res
   transaction (idempotent on SQS redelivery).
 - Transient errors (`5xx`, S3/DB/Voyage outages) retry up to `WORKER_MAX_ATTEMPTS` (default `3`,
   with `30s × attempt` visibility backoff) before publishing a `Failed` result. Permanent errors
-  (bad JSON, missing document/object, unsupported file type, >20 MB, no text) publish `Failed`
+  (bad JSON, missing document/object, unsupported file type, >50 MB, no text) publish `Failed`
   immediately and delete the job.
 - The job message is deleted only after the result message is sent.
 
@@ -183,7 +183,7 @@ Three lifecycle events map to the backend's `Processing`, `Ready`, and `Failed` 
 |---|---|---|
 | `GET /health` | | `{"status": "ok"}` |
 | `GET /documents` | `?organization_id=<uuid>` (or `organizationId`) | `{"sources": [{"document_id", "title", "file_name", "content_type", "status", "chunks", "ingested_at"}]}` |
-| `POST /documents/{document_id}` | multipart `file`: `.pdf`, `.docx`, `.txt`, `.md`, max 20 MB | `{"document_id", "organization_id", "title", "chunks"}` |
+| `POST /documents/{document_id}` | multipart `file`: `.pdf`, `.docx`, `.txt`, `.md`, max 50 MB | `{"document_id", "organization_id", "title", "chunks"}` |
 | `DELETE /documents/{document_id}` | | `204`, or `404` if no chunks exist for that document |
 
 ### Retrieval (`POST /policy/stream`)

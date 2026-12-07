@@ -7,7 +7,7 @@ the public.documents table. These routes inspect or directly re-index chunks for
 
   GET    /documents?organization_id=<uuid>   -> {"sources": [{"document_id", "title", "file_name",
                                                 "content_type", "status", "chunks", "ingested_at"}]}
-  POST   /documents/{document_id}            multipart "file" (.pdf, .docx, .txt, .md, max 20 MB)
+  POST   /documents/{document_id}            multipart "file" (.pdf, .docx, .txt, .md, max 50 MB)
                                              -> {"document_id", "organization_id", "title", "chunks"}
   DELETE /documents/{document_id}            deletes the document's chunks; 204, or 404 if none
 """

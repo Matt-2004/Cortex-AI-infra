@@ -48,7 +48,7 @@ splitter = LangchainNodeParser(RecursiveCharacterTextSplitter(
 
 def load_file(name: str, data: bytes) -> list[Document]:
     if len(data) > MAX_UPLOAD_BYTES:
-        raise ServiceError(413, "That file is larger than 20 MB.")
+        raise ServiceError(413, f"That file is larger than {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
     suffix = Path(name).suffix.lower()
     if suffix == ".pdf":
         try:
