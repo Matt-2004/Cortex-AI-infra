@@ -1,7 +1,7 @@
 """
 answer.py: the answer pipeline, streamed as Server-Sent Events.
 
-RECEIVES  organization_id, question, top_k, history (earlier ChatTurns, oldest first)
+RECEIVES  organization_id, question, top_k, history (earlier ChatTurns, oldest first), session_id
 RETURNS   async generator of SSE strings, in this order:
             event: sources  [{"n", "node_id", "document_id", "page", "title", "rrf", "dense", "sparse", "text"}, ...]
             event: token    {"text": "..."}   repeated
@@ -9,28 +9,41 @@ RETURNS   async generator of SSE strings, in this order:
             event: error    {"message": "..."}  instead of the rest, if something fails
 FLOW
   1. empty knowledge base -> fixed friendly message, model not called
-  2. small talk / about the assistant ("hi", "who are you?") -> no search, sources []
-     otherwise: hybrid search with the question as typed
-  3. the model always answers, from: knowledge-base subjects + passages found (maybe none) +
-     the last 6 turns of history. It answers related questions (from the passages, or from general
-     knowledge when they don't cover it) and kindly declines unrelated ones.
+  2. small talk / about the assistant ("hi", "who are you?") -> no search, sources [], model replies
+  3. initial hybrid search + confidence score:
+     - confidence < VERY_LOW_CONFIDENCE_SCORE -> skip rewrite, directly return irrelevant-question message
+     - VERY_LOW_CONFIDENCE_SCORE <= confidence < REWRITE_CONFIDENCE_SCORE -> look up previous context
+       from in-memory store, rewrite query, and run the retrieval pipeline again
+     - if no relevant passages remain (< MIN_DENSE_SCORE) -> directly return irrelevant-question message
+  4. stream the answer from retrieved passages + conversation context, and save the turn in memory
 """
 
 import json
 
 from app.core.clients import GROQ_EXTRA, embed_model, groq_client
-from app.core.config import GROQ_LLM_MODEL
+from app.core.config import (
+    GROQ_LLM_MODEL,
+    REWRITE_CONFIDENCE_SCORE,
+    VERY_LOW_CONFIDENCE_SCORE,
+)
+from app.core.logs import log
+from app.services.chat import memory
+from app.services.chat.prompts import (
+    SYSTEM_PROMPT,
+    empty_kb_answer,
+    irrelevant_answer,
+    language_instruction,
+)
 from app.services.documents import knowledge_base
-from app.services.chat.prompts import EMPTY_KB_ANSWER, SYSTEM_PROMPT
-from app.services.retrieval.query import is_about_assistant
-from app.services.retrieval.search import hybrid_search
+from app.services.retrieval.query import is_about_assistant, rewrite_query
+from app.services.retrieval.search import search_with_confidence
 
 
 def sse(event: str, data) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
-async def stream_llm(messages: list, limit_token: int = 1024):
+async def stream_llm_text(messages: list, limit_token: int = 1024):
     stream = await groq_client.chat.completions.create(
         model=GROQ_LLM_MODEL,
         messages=messages,
@@ -44,7 +57,12 @@ async def stream_llm(messages: list, limit_token: int = 1024):
         text = chunk.choices[0].delta.content if chunk.choices else None
         if text:
             # gpt-oss sometimes cites as 【1】; the frontend links [1]
-            yield sse("token", {"text": text.translate(CITATION_BRACKETS)})
+            yield text.translate(CITATION_BRACKETS)
+
+
+async def stream_llm(messages: list, limit_token: int = 1024):
+    async for text in stream_llm_text(messages, limit_token=limit_token):
+        yield sse("token", {"text": text})
 
 
 CITATION_BRACKETS = str.maketrans({"【": "[", "】": "]"})
@@ -65,43 +83,135 @@ def source_info(n: int, hit: dict) -> dict:
     }
 
 
-def user_message(question: str, docs: list[dict], hits: list) -> str:
+def user_message(
+    question: str,
+    docs: list[dict],
+    hits: list,
+    rewritten_query: str | None = None,
+) -> str:
     subjects = "\n".join(f"- {d['title']}: {d['text']}" for d in docs)
     context = "\n\n".join(
         f"[{n}] {h['node'].get_content()}" for n, h in enumerate(hits, 1)
     )
+    rewrite_line = (
+        f"Rewritten search query: {rewritten_query}\n\n"
+        if rewritten_query and rewritten_query != question
+        else ""
+    )
     return (
         f"Knowledge base:\n{subjects}\n\n"
         f"Context:\n{context or '(no passages found for this message)'}\n\n"
-        f"Message: {question}"
+        f"{rewrite_line}"
+        f"Message: {question}\n\n"
+        f"Language requirement: {language_instruction(question)}"
     )
 
 
-async def answer_stream(organization_id: str, question: str, top_k: int = 4, history: list | None = None):
+async def answer_stream(
+    organization_id: str,
+    question: str,
+    top_k: int = 4,
+    history: list | None = None,
+    session_id: str | None = None,
+):
     history = history or []
     try:
         docs = await knowledge_base.overview(organization_id)
         if not docs:
             yield sse("sources", [])
-            yield sse("token", {"text": EMPTY_KB_ANSWER})
+            yield sse("token", {"text": empty_kb_answer(question)})
             yield sse("done", {})
             return
 
+        context_turns = memory.get_context(
+            organization_id, session_id=session_id, fallback_history=history, limit=6
+        )
+
         embedding = await embed_model.aget_query_embedding(question)
         hits = []
+        rewritten_question = None
+
         if not await is_about_assistant(question, embedding):
-            hits = await hybrid_search(organization_id, question, embedding, k=top_k)
+            hits, confidence = await search_with_confidence(
+                organization_id, question, embedding, k=top_k
+            )
+            log.info("initial retrieval confidence=%.3f", confidence)
+
+            # Very low confidence: skip query rewrite and return irrelevant response immediately.
+            if confidence < VERY_LOW_CONFIDENCE_SCORE:
+                log.info(
+                    "very low retrieval confidence (%.3f < %.3f): returning irrelevant response",
+                    confidence,
+                    VERY_LOW_CONFIDENCE_SCORE,
+                )
+                yield sse("sources", [])
+                yield sse("token", {"text": irrelevant_answer(question, docs)})
+                yield sse("done", {})
+                return
+
+            # Lower confidence: look up previous context from memory, rewrite query, and re-run retrieval.
+            if confidence < REWRITE_CONFIDENCE_SCORE:
+                candidate = await rewrite_query(
+                    question,
+                    organization_id=organization_id,
+                    session_id=session_id,
+                    history=history,
+                )
+                if candidate and candidate.strip() != question.strip():
+                    rewritten_question = candidate.strip()
+                    rewritten_embedding = await embed_model.aget_query_embedding(rewritten_question)
+                    new_hits, new_confidence = await search_with_confidence(
+                        organization_id, rewritten_question, rewritten_embedding, k=top_k
+                    )
+                    log.info(
+                        "post-rewrite retrieval confidence=%.3f (was %.3f)",
+                        new_confidence,
+                        confidence,
+                    )
+                    if new_hits:
+                        hits = new_hits
+                        confidence = new_confidence
+                    elif not hits:
+                        confidence = new_confidence
+
+            # If neither initial nor rewritten query reached MIN_DENSE_SCORE, treat as irrelevant.
+            if not hits:
+                log.info(
+                    "no relevant passages found (confidence=%.3f): returning irrelevant response",
+                    confidence,
+                )
+                yield sse("sources", [])
+                yield sse("token", {"text": irrelevant_answer(question, docs)})
+                yield sse("done", {})
+                return
+
         yield sse("sources", [source_info(n, h) for n, h in enumerate(hits, 1)])
 
-        earlier = [{"role": t.role, "content": t.content[:1000]} for t in history[-6:]]
-        async for event in stream_llm(
+        earlier = [{"role": t["role"], "content": t["content"][:1000]} for t in context_turns[-6:]]
+        collected_tokens: list[str] = []
+        async for text in stream_llm_text(
             [
                 {"role": "system", "content": SYSTEM_PROMPT},
                 *earlier,
-                {"role": "user", "content": user_message(question, docs, hits)},
+                {
+                    "role": "user",
+                    "content": user_message(question, docs, hits, rewritten_query=rewritten_question),
+                },
             ]
         ):
-            yield event
+            collected_tokens.append(text)
+            yield sse("token", {"text": text})
+
+        full_answer = "".join(collected_tokens).strip()
+        if full_answer:
+            memory.save_turn(
+                organization_id,
+                question,
+                full_answer,
+                session_id=session_id,
+                seed_history=history,
+            )
+
         yield sse("done", {})
     except (
         Exception

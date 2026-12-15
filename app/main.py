@@ -24,7 +24,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.core.config import CORS_ORIGINS
+from app.core.config import CORS_ORIGINS, LOCAL_STORAGE_ENABLED
 from app.core.errors import ServiceError
 from app.repositories import database
 from app.routers import chat, documents
@@ -58,6 +58,11 @@ async def service_error(request: Request, exc: ServiceError):
 
 
 app.include_router(chat.router)
+if LOCAL_STORAGE_ENABLED:
+    # Local development only: stores raw uploaded files in local pgvector instead of S3/.NET backend
+    from app.routers import local_documents
+
+    app.include_router(local_documents.router)
 app.include_router(documents.router)
 
 

@@ -1,0 +1,46 @@
+# Local testing Compose configuration with a local pgvector container.
+# Production `docker-compose.yaml` stays untouched (no pgvector container in production).
+#
+# Run both API + local pgvector in Docker:
+#   docker compose -f docker-compose.yaml -f docker-compose.local.yaml up --build
+#
+# Or start ONLY local pgvector (on localhost:5433) while running uvicorn natively on Mac:
+#   docker compose -f docker-compose.local.yaml up -d pgvector
+#   Host="postgresql://cortex_admin:cortex_dev_password@localhost:5433/cortex?sslmode=disable" \
+#   INGESTION_WORKER=off uvicorn app.main:app --reload --port 8000 --env-file .env
+
+services:
+  pgvector:
+    image: pgvector/pgvector:pg17
+    container_name: cortex-local-pgvector
+    environment:
+      POSTGRES_USER: cortex_admin
+      POSTGRES_PASSWORD: cortex_dev_password
+      POSTGRES_DB: cortex
+    ports:
+      - "5433:5432"
+    volumes:
+      - cortex_local_pgdata:/var/lib/postgresql/data
+      - ./docker/local-postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cortex_admin -d cortex"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  rag-service:
+    build: .
+    depends_on:
+      pgvector:
+        condition: service_healthy
+    environment:
+      # Enables local-only pgvector file storage routes (disabled in production)
+      APP_ENV: "local"
+      # Overrides `Host` from .env so local testing never touches Render Postgres
+      Host: postgresql://cortex_admin:cortex_dev_password@pgvector:5432/cortex?sslmode=disable
+      # Prevents local container from consuming live SQS jobs
+      INGESTION_WORKER: "off"
+
+volumes:
+  cortex_local_pgdata:

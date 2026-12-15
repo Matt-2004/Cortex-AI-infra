@@ -76,6 +76,15 @@ SQS_REGION = _env("Sqs__Region", "AWS_REGION", default=S3_REGION)
 SQS_ACCESS_KEY_ID = _env("Sqs__AccessKeyId")
 SQS_SECRET_ACCESS_KEY = _env("Sqs__SecretAccessKey")
 
+# Environment mode: "production" (default) or "local" / "development".
+# Local pgvector file storage is ONLY enabled in local mode and never against Render Postgres.
+APP_ENV = (_env("APP_ENV", default="production")).lower()
+LOCAL_STORAGE_ENABLED = APP_ENV in ("local", "development", "dev") or (
+    _env("LOCAL_FILE_STORAGE", default="false").lower() in ("1", "true", "yes", "on")
+)
+LOCAL_FILES_TABLE = "public.local_files"
+ORGANIZATIONS_TABLE = "public.organizations"
+
 # Ingestion worker (app/workers/ingestion.py): reads jobs from the jobs queue
 # "auto" = run inside the API when SQS_JOBS_QUEUE_URL is set; "off" when it runs as its own process
 INGESTION_WORKER = (_env("INGESTION_WORKER", default="auto")).lower()
@@ -91,14 +100,23 @@ CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "400"))  # characters
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "50"))
 
 # Retrieval
-# A question is refused without calling the model when retrieval finds nothing relevant: no chunk
-# shares a keyword with it AND the best embedding match is weaker than this cosine similarity.
-# Measured with voyage-4 (512 dims) on ecommerce_policies.pdf, questions in 7 languages: policy
-# questions 0.52-0.64, off-topic questions <= 0.23, questions about the assistant <= 0.33.
+# Confidence bands (measured with voyage-4 on ecommerce_policies.pdf across 7 languages:
+# policy questions 0.52-0.64, off-topic questions <= 0.23, questions about the assistant <= 0.33):
+#   < VERY_LOW_CONFIDENCE_SCORE                     -> skip rewrite, directly return irrelevant response
+#   VERY_LOW_CONFIDENCE_SCORE .. REWRITE_CONFIDENCE_SCORE -> rewrite query from memory context & re-retrieve
+#   >= REWRITE_CONFIDENCE_SCORE                     -> answer directly from retrieved passages
+# After rewrite, retrieved passages still require confidence >= MIN_DENSE_SCORE to be considered relevant.
+VERY_LOW_CONFIDENCE_SCORE = float(os.getenv("VERY_LOW_CONFIDENCE_SCORE", "0.24"))
 MIN_DENSE_SCORE = float(os.getenv("MIN_DENSE_SCORE", "0.35"))
+REWRITE_CONFIDENCE_SCORE = float(os.getenv("REWRITE_CONFIDENCE_SCORE", "0.50"))
 # Measured in English, Thai, Chinese and Myanmar: greetings and questions about the assistant 0.60-0.95,
 # real questions <= 0.56 ("can you help me return an item?").
 ABOUT_SIMILARITY = float(os.getenv("ABOUT_SIMILARITY", "0.60"))
+
+# In-memory conversation context (used for follow-up query rewriting and multi-turn answers)
+MEMORY_MAX_TURNS = int(os.getenv("MEMORY_MAX_TURNS", "12"))        # messages (user + assistant) per session
+MEMORY_MAX_SESSIONS = int(os.getenv("MEMORY_MAX_SESSIONS", "1000"))
+MEMORY_TTL_SECONDS = int(os.getenv("MEMORY_TTL_SECONDS", "3600"))
 
 # Answers
 ASSISTANT_NAME = os.getenv("ASSISTANT_NAME", "the Cortex assistant")

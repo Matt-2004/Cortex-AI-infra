@@ -43,6 +43,7 @@ repositories/ (no rules)     ──► core/
 4. **No code in RAG answers:** `app/services/retrieval/code_filter.py` strips code lines from retrieved chunks before passing them to the LLM or returning them in the `sources` SSE event. Do not mutate stored chunks.
 5. **Embedding dimension consistency:** All vectors in `public.document_chunks.embedding` must share the same `EMBED_DIM` (currently `512` in `.env`). Changing `EMBED_DIM` requires re-indexing existing documents.
 6. **Secrets & environment:** `app/core/config.py` reads process environment variables only (it does not load `.env`). Never log `PG_DSN`, API keys, or AWS secret keys. Never commit `.env`.
+7. **Match response language to query language:** Always respond in the same language as the user's latest query (if the query is in English, respond in English; if in Chinese, respond in Chinese; if in Thai, respond in Thai; if in Burmese/Myanmar, respond in Burmese; and likewise for any other language), regardless of the language of the retrieved documents or earlier conversation turns, unless the user explicitly asks for another language.
 
 ## 4. SQS Contract
 
