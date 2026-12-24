@@ -1,12 +1,48 @@
+# Cortex AI Infra — Production Docker Compose
+#
+# - Uses the backend PostgreSQL + pgvector database configured by `Host` in `.env` (no local DB migrations run).
+# - Redis is disabled in production by default (kept in `docker-compose.local.yaml` for local dev).
+
 services:
   rag-service:
-    build: .
+    build:
+      context: .
+      args:
+        TF_PACKAGE: ${TF_PACKAGE:-tensorflow>=2.18.0,<2.20.0}
     container_name: cortex-ai-infra
     ports:
-      - "8000:8000"
-    # secrets/settings at run time; .env is not copied into the image. The database is the Render
-    # Postgres in CORTEX_AI_DATABASE_URL, files come from S3 and ingestion jobs from SQS (Sqs__*, S3__*).
+      - "${API_PORT:-8000}:8000"
+    # Runtime secrets and backend DB (`Host`) come from .env (never baked into the image).
     env_file: .env
-    # environment:
-    #   OLLAMA_URL: http://host.docker.internal:11434   # Ollama running on the Mac (local embeddings)
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      REDIS_ENABLED: ${REDIS_ENABLED:-false}
+      REDIS_URL: ${REDIS_URL:-}
+      REC_STORAGE_BACKEND: ${REC_STORAGE_BACKEND:-postgres}
+      INTENT_MODEL_DEVICE: ${INTENT_MODEL_DEVICE:-cpu}
+      CRAWL4_AI_BASE_DIRECTORY: /tmp/cortex-crawl4ai
+    volumes:
+      # Persistent read-only mount for trained intent model weights & labels
+      - ./Intent_classifier:/app/Intent_classifier:ro
+      # Persistent cache for optional local HuggingFace/embedding weights across restarts
+      - cortex_model_cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+    networks:
+      - cortex-internal
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health/live"]
+      interval: 30s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
     restart: unless-stopped
+
+networks:
+  cortex-internal:
+    driver: bridge
+
+volumes:
+  cortex_model_cache:

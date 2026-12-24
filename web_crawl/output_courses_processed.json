@@ -1,0 +1,740 @@
+{
+  "source_url": "https://fit-lab-psi.vercel.app/courses",
+  "final_url": "https://fit-lab-psi.vercel.app/courses",
+  "http_status": 200,
+  "crawl_status": "success",
+  "page_metadata": {
+    "language": "en",
+    "title": "Browse Courses · FitLab",
+    "description": "Explore fitness courses from certified trainers. Filter by category, level and price, then train at your own pace."
+  },
+  "main_content": {
+    "title": "Browse Courses · FitLab",
+    "headings": [
+      {
+        "level": "h1",
+        "text": "All Courses"
+      },
+      {
+        "level": "h3",
+        "text": "Strength Primer: Seven Days"
+      },
+      {
+        "level": "h3",
+        "text": "Morning Yoga Flow"
+      },
+      {
+        "level": "h3",
+        "text": "Mobility for Lifters"
+      },
+      {
+        "level": "h3",
+        "text": "HIIT Cardio Burn"
+      },
+      {
+        "level": "h3",
+        "text": "Full body Strength"
+      },
+      {
+        "level": "h3",
+        "text": "Fat Loss Without Fads"
+      },
+      {
+        "level": "h3",
+        "text": "Barbell Strength Blueprint"
+      },
+      {
+        "level": "h3",
+        "text": "Athlete Nutrition Blueprint"
+      },
+      {
+        "level": "h3",
+        "text": "Pilates Core Foundations"
+      },
+      {
+        "level": "h3",
+        "text": "Power Lifting Fundamentals"
+      },
+      {
+        "level": "h3",
+        "text": "Boxing Foundations"
+      },
+      {
+        "level": "h3",
+        "text": "Run Your First Marathon"
+      }
+    ],
+    "text": "12 courses from elite trainers across every discipline\n\n12 courses found\n\n7 lessons · 1h 20m · 18 students\n\nStrength Primer: Seven Days\n\nA free one-week introduction to resistance training. Seven short sessions you can do with a pair of dumbbells, designed to prove to yourself that you will actually turn up before you pay for anything.\n\n11 lessons · 2h 42m · 15 students\n\nMorning Yoga Flow\n\nStart every day with intention, flexibility and calm. A six-week morning practice that takes twenty minutes and meets you where you are, building from floor-based openers to a standing flow you will actually remember.\n\n11 lessons · 2h 35m · 12 students\n\nMobility for Lifters\n\nTargeted mobility work for people who lift heavy and move badly. Addresses the ankles, hips, thoracic spine and shoulders that limit your squat depth and overhead position, with protocols short enough to do before you train.\n\n11 lessons · 3h 52m · 12 students\n\nHIIT Cardio Burn\n\nTwenty-eight minute sessions optimised to torch calories and build work capacity, with no equipment and no jumping if your knees object. Four weeks, three sessions a week, and a clear progression so week four is genuinely harder than week one.\n\n1 lesson · 12 students\n\nFull body Strength\n\nThis is for begineers\n\n10 lessons · 2h 27m · 11 students\n\nFat Loss Without Fads\n\nA twelve-week approach to losing fat and keeping it off, built on adherence rather than restriction. Covers the psychology of hunger, why most diets fail in month three, and how to run a deficit without wrecking your training.\n\n12 lessons · 2h 41m · 11 students\n\nBarbell Strength Blueprint\n\nA complete first barbell programme for people who have never touched a loaded bar. Eight weeks from empty bar to confident working sets, with every session written out and every movement broken down from the ground up.\n\n12 lessons · 3h 1m · 9 students\n\nAthlete Nutrition Blueprint\n\nEvidence-based eating for performance, body composition and recovery. Learn to set your own targets, adjust them from your own data, and build meals you will still be eating in a year. No meal plans to follow and abandon.\n\n10 lessons · 2h 29m · 8 students\n\nPilates Core Foundations\n\nMat-based Pilates focused on control, breathing and genuine core strength rather than abdominal burn. Suitable if you are returning from a back injury or have never found planks useful. Ten weeks, mat only.\n\n19 lessons · 5h 4m · 8 students\n\nPower Lifting Fundamentals\n\nMaster the squat, bench and deadlift with progressive overload that respects your joints. Twelve weeks of structured work covering setup, bracing, bar path and the accessory lifts that keep the big three moving. Built for people who have been training a while and stopped progressing.\n\n13 lessons · 3h 27m · 7 students\n\nBoxing Foundations\n\nStance, guard, footwork and the four core punches, taught as a skill rather than a workout. Twelve weeks of shadow work, bag work and conditioning that will leave you moving like someone who has trained rather than someone who has been to a class.\n\n12 lessons · 3h 2m · 7 students\n\nRun Your First Marathon\n\nSixteen weeks from regular runner to finish line, built around easy mileage and honest pacing. Includes the long run progression, fuelling practice and the taper, plus what to do when a week goes wrong and you miss three sessions.",
+    "tables": []
+  },
+  "extracted_entities": [
+    {
+      "entity_type": "course",
+      "name": "Strength Primer: Seven Days",
+      "source_url": "https://fit-lab-psi.vercel.app/api/courses?limit=12&page=1&sort=popular",
+      "extraction_source": "json_api",
+      "id": "6aae54dd157abb66d69eb362",
+      "description": "A free one-week introduction to resistance training. Seven short sessions you can do with a pair of dumbbells, designed to prove to yourself that you will actually turn up before you pay for anything.",
+      "price": {
+        "amount": 0.0,
+        "currency": null,
+        "is_free": true,
+        "raw": "0"
+      },
+      "category": "Strength Training",
+      "level": "Beginner",
+      "provider": "Marcus Reid",
+      "rating": 4.5,
+      "review_count": 14,
+      "image": "https://res.cloudinary.com/dpykpnlkx/image/upload/fitlab/seed/course-primer.jpg",
+      "relationships": {
+        "trainer": {
+          "id": "6aae54dd157abb66d69eb347",
+          "name": "Marcus Reid"
+        }
+      },
+      "attributes": {
+        "total_duration": 80,
+        "total_lessons": 7,
+        "total_sections": 1,
+        "total_enrollments": 18,
+        "published_at": "2026-06-16T13:24:43.563Z",
+        "created_at": "2026-06-16T13:24:43.563Z",
+        "updated_at": "2026-09-26T14:06:46.012Z"
+      },
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb362",
+      "extraction_sources": [
+        "json_api",
+        "html_cards"
+      ]
+    },
+    {
+      "entity_type": "course",
+      "name": "Morning Yoga Flow",
+      "source_url": "https://fit-lab-psi.vercel.app/api/courses?limit=12&page=1&sort=popular",
+      "extraction_source": "json_api",
+      "id": "6aae54dd157abb66d69eb364",
+      "description": "Start every day with intention, flexibility and calm. A six-week morning practice that takes twenty minutes and meets you where you are, building from floor-based openers to a standing flow you will actually remember.",
+      "price": {
+        "amount": 59.0,
+        "currency": "USD",
+        "is_free": false,
+        "raw": "59"
+      },
+      "category": "Yoga",
+      "level": "Beginner",
+      "provider": "Priya Anand",
+      "rating": 4.5,
+      "review_count": 8,
+      "image": "https://res.cloudinary.com/dpykpnlkx/image/upload/fitlab/seed/course-yoga.jpg",
+      "relationships": {
+        "trainer": {
+          "id": "6aae54dd157abb66d69eb348",
+          "name": "Priya Anand"
+        }
+      },
+      "attributes": {
+        "total_duration": 162,
+        "total_lessons": 11,
+        "total_sections": 4,
+        "total_enrollments": 15,
+        "published_at": "2026-01-23T03:24:43.563Z",
+        "created_at": "2026-01-23T03:24:43.563Z",
+        "updated_at": "2026-09-30T09:42:33.979Z"
+      },
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb364",
+      "extraction_sources": [
+        "json_api",
+        "html_cards"
+      ]
+    },
+    {
+      "entity_type": "course",
+      "name": "Mobility for Lifters",
+      "source_url": "https://fit-lab-psi.vercel.app/api/courses?limit=12&page=1&sort=popular",
+      "extraction_source": "json_api",
+      "id": "6aae54dd157abb66d69eb365",
+      "description": "Targeted mobility work for people who lift heavy and move badly. Addresses the ankles, hips, thoracic spine and shoulders that limit your squat depth and overhead position, with protocols short enough to do before you train.",
+      "price": {
+        "amount": 45.0,
+        "currency": "USD",
+        "is_free": false,
+        "raw": "45"
+      },
+      "category": "Flexibility",
+      "level": "All Levels",
+      "provider": "Priya Anand",
+      "rating": 4.7,
+      "review_count": 6,
+      "image": "https://res.cloudinary.com/dpykpnlkx/image/upload/fitlab/seed/course-mobility.jpg",
+      "relationships": {
+        "trainer": {
+          "id": "6aae54dd157abb66d69eb348",
+          "name": "Priya Anand"
+        }
+      },
+      "attributes": {
+        "total_duration": 155,
+        "total_lessons": 11,
+        "total_sections": 4,
+        "total_enrollments": 12,
+        "published_at": "2026-05-02T19:24:43.563Z",
+        "created_at": "2026-05-02T19:24:43.563Z",
+        "updated_at": "2026-10-18T13:24:08.594Z"
+      },
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb365",
+      "extraction_sources": [
+        "json_api",
+        "html_cards"
+      ]
+    },
+    {
+      "entity_type": "course",
+      "name": "HIIT Cardio Burn",
+      "source_url": "https://fit-lab-psi.vercel.app/api/courses?limit=12&page=1&sort=popular",
+      "extraction_source": "json_api",
+      "id": "6aae54dd157abb66d69eb366",
+      "description": "Twenty-eight minute sessions optimised to torch calories and build work capacity, with no equipment and no jumping if your knees object. Four weeks, three sessions a week, and a clear progression so week four is genuinely harder than week one.",
+      "price": {
+        "amount": 69.0,
+        "currency": "USD",
+        "is_free": false,
+        "raw": "69"
+      },
+      "category": "HIIT",
+      "level": "Intermediate",
+      "provider": "Jordan Kim",
+      "rating": 4.9,
+      "review_count": 10,
+      "image": "https://res.cloudinary.com/dpykpnlkx/image/upload/fitlab/seed/course-hiit.jpg",
+      "relationships": {
+        "trainer": {
+          "id": "6aae54dd157abb66d69eb349",
+          "name": "Jordan Kim"
+        }
+      },
+      "attributes": {
+        "total_duration": 232,
+        "total_lessons": 11,
+        "total_sections": 4,
+        "total_enrollments": 12,
+        "published_at": "2026-03-18T17:24:43.563Z",
+        "created_at": "2026-03-18T17:24:43.563Z",
+        "updated_at": "2026-09-19T09:24:45.135Z"
+      },
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb366",
+      "extraction_sources": [
+        "json_api",
+        "html_cards"
+      ]
+    },
+    {
+      "entity_type": "course",
+      "name": "Full body Strength",
+      "source_url": "https://fit-lab-psi.vercel.app/api/courses?limit=12&page=1&sort=popular",
+      "extraction_source": "json_api",
+      "id": "6aad3a6e294afc9da2ab938f",
+      "description": "This is for begineers",
+      "price": {
+        "amount": 39.97,
+        "currency": "USD",
+        "is_free": false,
+        "raw": "39.97"
+      },
+      "category": "HIIT",
+      "level": "Beginner",
+      "provider": "Shane Htet Aung",
+      "rating": 4.75,
+      "review_count": 8,
+      "image": "https://res.cloudinary.com/dpykpnlkx/image/upload/v1789737569/fitlab/course-thumbnails/download.jpg",
+      "relationships": {
+        "trainer": {
+          "id": "6aacec64f212d4a9b1661cc6",
+          "name": "Shane Htet Aung"
+        }
+      },
+      "attributes": {
+        "total_duration": 0,
+        "total_lessons": 1,
+        "total_sections": 1,
+        "total_enrollments": 12,
+        "published_at": "2026-09-18T13:19:42.383Z",
+        "created_at": "2026-09-18T13:19:42.382Z",
+        "updated_at": "2026-10-17T13:25:45.479Z"
+      },
+      "categories": [
+        "HIIT",
+        "S Shane Htet Aung"
+      ],
+      "url": "https://fit-lab-psi.vercel.app/courses/6aad3a6e294afc9da2ab938f",
+      "extraction_sources": [
+        "json_api",
+        "html_cards"
+      ]
+    },
+    {
+      "entity_type": "course",
+      "name": "Fat Loss Without Fads",
+      "source_url": "https://fit-lab-psi.vercel.app/api/courses?limit=12&page=1&sort=popular",
+      "extraction_source": "json_api",
+      "id": "6aae54dd157abb66d69eb369",
+      "description": "A twelve-week approach to losing fat and keeping it off, built on adherence rather than restriction. Covers the psychology of hunger, why most diets fail in month three, and how to run a deficit without wrecking your training.",
+      "price": {
+        "amount": 55.0,
+        "currency": "USD",
+        "is_free": false,
+        "raw": "55"
+      },
+      "category": "Nutrition",
+      "level": "All Levels",
+      "provider": "Sofia Barros",
+      "rating": 4.4,
+      "review_count": 8,
+      "image": "https://res.cloudinary.com/dpykpnlkx/image/upload/fitlab/seed/course-fatloss.jpg",
+      "relationships": {
+        "trainer": {
+          "id": "6aae54dd157abb66d69eb34a",
+          "name": "Sofia Barros"
+        }
+      },
+      "attributes": {
+        "total_duration": 147,
+        "total_lessons": 10,
+        "total_sections": 4,
+        "total_enrollments": 11,
+        "published_at": "2026-06-02T05:24:43.563Z",
+        "created_at": "2026-06-02T05:24:43.563Z",
+        "updated_at": "2026-09-19T09:24:45.135Z"
+      },
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb369",
+      "extraction_sources": [
+        "json_api",
+        "html_cards"
+      ]
+    },
+    {
+      "entity_type": "course",
+      "name": "Barbell Strength Blueprint",
+      "source_url": "https://fit-lab-psi.vercel.app/api/courses?limit=12&page=1&sort=popular",
+      "extraction_source": "json_api",
+      "id": "6aae54dd157abb66d69eb361",
+      "description": "A complete first barbell programme for people who have never touched a loaded bar. Eight weeks from empty bar to confident working sets, with every session written out and every movement broken down from the ground up.",
+      "price": {
+        "amount": 69.0,
+        "currency": "USD",
+        "is_free": false,
+        "raw": "69"
+      },
+      "category": "Strength Training",
+      "level": "Beginner",
+      "provider": "Marcus Reid",
+      "rating": 4.8,
+      "review_count": 9,
+      "image": "https://res.cloudinary.com/dpykpnlkx/image/upload/fitlab/seed/course-barbell.jpg",
+      "relationships": {
+        "trainer": {
+          "id": "6aae54dd157abb66d69eb347",
+          "name": "Marcus Reid"
+        }
+      },
+      "attributes": {
+        "total_duration": 161,
+        "total_lessons": 12,
+        "total_sections": 3,
+        "total_enrollments": 11,
+        "published_at": "2026-04-08T03:24:43.563Z",
+        "created_at": "2026-04-08T03:24:43.563Z",
+        "updated_at": "2026-09-21T05:47:41.271Z"
+      },
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb361",
+      "extraction_sources": [
+        "json_api",
+        "html_cards"
+      ]
+    },
+    {
+      "entity_type": "course",
+      "name": "Athlete Nutrition Blueprint",
+      "source_url": "https://fit-lab-psi.vercel.app/api/courses?limit=12&page=1&sort=popular",
+      "extraction_source": "json_api",
+      "id": "6aae54dd157abb66d69eb368",
+      "description": "Evidence-based eating for performance, body composition and recovery. Learn to set your own targets, adjust them from your own data, and build meals you will still be eating in a year. No meal plans to follow and abandon.",
+      "price": {
+        "amount": 75.0,
+        "currency": "USD",
+        "is_free": false,
+        "raw": "75"
+      },
+      "category": "Nutrition",
+      "level": "Beginner",
+      "provider": "Sofia Barros",
+      "rating": 4.8,
+      "review_count": 5,
+      "image": "https://res.cloudinary.com/dpykpnlkx/image/upload/fitlab/seed/course-nutrition.jpg",
+      "relationships": {
+        "trainer": {
+          "id": "6aae54dd157abb66d69eb34a",
+          "name": "Sofia Barros"
+        }
+      },
+      "attributes": {
+        "total_duration": 181,
+        "total_lessons": 12,
+        "total_sections": 4,
+        "total_enrollments": 9,
+        "published_at": "2026-03-03T14:24:43.563Z",
+        "created_at": "2026-03-03T14:24:43.563Z",
+        "updated_at": "2026-09-19T09:24:45.135Z"
+      },
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb368",
+      "extraction_sources": [
+        "json_api",
+        "html_cards"
+      ]
+    },
+    {
+      "entity_type": "course",
+      "name": "Pilates Core Foundations",
+      "source_url": "https://fit-lab-psi.vercel.app/api/courses?limit=12&page=1&sort=popular",
+      "extraction_source": "json_api",
+      "id": "6aae54dd157abb66d69eb36a",
+      "description": "Mat-based Pilates focused on control, breathing and genuine core strength rather than abdominal burn. Suitable if you are returning from a back injury or have never found planks useful. Ten weeks, mat only.",
+      "price": {
+        "amount": 49.0,
+        "currency": "USD",
+        "is_free": false,
+        "raw": "49"
+      },
+      "category": "Pilates",
+      "level": "Beginner",
+      "provider": "Elena Novak",
+      "rating": 4.3,
+      "review_count": 6,
+      "image": "https://res.cloudinary.com/dpykpnlkx/image/upload/fitlab/seed/course-pilates.jpg",
+      "relationships": {
+        "trainer": {
+          "id": "6aae54dd157abb66d69eb34b",
+          "name": "Elena Novak"
+        }
+      },
+      "attributes": {
+        "total_duration": 149,
+        "total_lessons": 10,
+        "total_sections": 3,
+        "total_enrollments": 8,
+        "published_at": "2026-03-28T21:24:43.563Z",
+        "created_at": "2026-03-28T21:24:43.563Z",
+        "updated_at": "2026-09-19T09:24:45.135Z"
+      },
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb36a",
+      "extraction_sources": [
+        "json_api",
+        "html_cards"
+      ]
+    },
+    {
+      "entity_type": "course",
+      "name": "Power Lifting Fundamentals",
+      "source_url": "https://fit-lab-psi.vercel.app/api/courses?limit=12&page=1&sort=popular",
+      "extraction_source": "json_api",
+      "id": "6aae54dd157abb66d69eb360",
+      "description": "Master the squat, bench and deadlift with progressive overload that respects your joints. Twelve weeks of structured work covering setup, bracing, bar path and the accessory lifts that keep the big three moving. Built for people who have been training a while and stopped progressing.",
+      "price": {
+        "amount": 89.0,
+        "currency": "USD",
+        "is_free": false,
+        "raw": "89"
+      },
+      "category": "Strength Training",
+      "level": "Intermediate",
+      "provider": "Marcus Reid",
+      "rating": 5.0,
+      "review_count": 4,
+      "image": "https://res.cloudinary.com/dpykpnlkx/image/upload/fitlab/seed/course-powerlifting.jpg",
+      "relationships": {
+        "trainer": {
+          "id": "6aae54dd157abb66d69eb347",
+          "name": "Marcus Reid"
+        }
+      },
+      "attributes": {
+        "total_duration": 304,
+        "total_lessons": 19,
+        "total_sections": 5,
+        "total_enrollments": 8,
+        "published_at": "2026-02-21T20:24:43.563Z",
+        "created_at": "2026-02-21T20:24:43.563Z",
+        "updated_at": "2026-09-19T09:24:45.135Z"
+      },
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb360",
+      "extraction_sources": [
+        "json_api",
+        "html_cards"
+      ]
+    },
+    {
+      "entity_type": "course",
+      "name": "Boxing Foundations",
+      "source_url": "https://fit-lab-psi.vercel.app/api/courses?limit=12&page=1&sort=popular",
+      "extraction_source": "json_api",
+      "id": "6aae54dd157abb66d69eb363",
+      "description": "Stance, guard, footwork and the four core punches, taught as a skill rather than a workout. Twelve weeks of shadow work, bag work and conditioning that will leave you moving like someone who has trained rather than someone who has been to a class.",
+      "price": {
+        "amount": 95.0,
+        "currency": "USD",
+        "is_free": false,
+        "raw": "95"
+      },
+      "category": "Martial Arts",
+      "level": "Beginner",
+      "provider": "Marcus Reid",
+      "rating": 4.4,
+      "review_count": 5,
+      "image": "https://res.cloudinary.com/dpykpnlkx/image/upload/fitlab/seed/course-boxing.jpg",
+      "relationships": {
+        "trainer": {
+          "id": "6aae54dd157abb66d69eb347",
+          "name": "Marcus Reid"
+        }
+      },
+      "attributes": {
+        "total_duration": 207,
+        "total_lessons": 13,
+        "total_sections": 4,
+        "total_enrollments": 7,
+        "published_at": "2026-05-22T15:24:43.563Z",
+        "created_at": "2026-05-22T15:24:43.563Z",
+        "updated_at": "2026-09-26T14:08:57.300Z"
+      },
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb363",
+      "extraction_sources": [
+        "json_api",
+        "html_cards"
+      ]
+    },
+    {
+      "entity_type": "course",
+      "name": "Run Your First Marathon",
+      "source_url": "https://fit-lab-psi.vercel.app/api/courses?limit=12&page=1&sort=popular",
+      "extraction_source": "json_api",
+      "id": "6aae54dd157abb66d69eb367",
+      "description": "Sixteen weeks from regular runner to finish line, built around easy mileage and honest pacing. Includes the long run progression, fuelling practice and the taper, plus what to do when a week goes wrong and you miss three sessions.",
+      "price": {
+        "amount": 79.0,
+        "currency": "USD",
+        "is_free": false,
+        "raw": "79"
+      },
+      "category": "Cardio",
+      "level": "Intermediate",
+      "provider": "Jordan Kim",
+      "rating": 4.6,
+      "review_count": 5,
+      "image": "https://res.cloudinary.com/dpykpnlkx/image/upload/fitlab/seed/course-running.jpg",
+      "relationships": {
+        "trainer": {
+          "id": "6aae54dd157abb66d69eb349",
+          "name": "Jordan Kim"
+        }
+      },
+      "attributes": {
+        "total_duration": 182,
+        "total_lessons": 12,
+        "total_sections": 4,
+        "total_enrollments": 7,
+        "published_at": "2026-04-17T15:24:43.563Z",
+        "created_at": "2026-04-17T15:24:43.563Z",
+        "updated_at": "2026-09-19T11:38:40.083Z"
+      },
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb367",
+      "extraction_sources": [
+        "json_api",
+        "html_cards"
+      ]
+    }
+  ],
+  "relevant_internal_links": [
+    {
+      "url": "https://fit-lab-psi.vercel.app/",
+      "text": "F FitLab"
+    },
+    {
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb362",
+      "text": "Strength Training Free Beginner"
+    },
+    {
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb364",
+      "text": "Yoga Beginner"
+    },
+    {
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb365",
+      "text": "Flexibility All Levels"
+    },
+    {
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb366",
+      "text": "HIIT Intermediate"
+    },
+    {
+      "url": "https://fit-lab-psi.vercel.app/courses/6aad3a6e294afc9da2ab938f",
+      "text": "HIIT Beginner"
+    },
+    {
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb369",
+      "text": "Nutrition All Levels"
+    },
+    {
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb361",
+      "text": "Strength Training Beginner"
+    },
+    {
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb368",
+      "text": "Nutrition Beginner"
+    },
+    {
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb36a",
+      "text": "Pilates Beginner"
+    },
+    {
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb360",
+      "text": "Strength Training Intermediate"
+    },
+    {
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb363",
+      "text": "Martial Arts Beginner"
+    },
+    {
+      "url": "https://fit-lab-psi.vercel.app/courses/6aae54dd157abb66d69eb367",
+      "text": "Cardio Intermediate"
+    }
+  ],
+  "useful_api_responses": [
+    {
+      "url": "https://fit-lab-psi.vercel.app/api/courses?page=1&limit=12&sort=popular",
+      "status": 200,
+      "method": "GET",
+      "resource_type": "fetch",
+      "format": "json",
+      "top_level_type": "dict",
+      "top_level_keys": [
+        "success",
+        "courses",
+        "priceCeiling",
+        "pagination"
+      ],
+      "extracted_entity_count": 12,
+      "sample": {
+        "success": true,
+        "courses": [
+          {
+            "_id": "6aae54dd157abb66d69eb362",
+            "title": "Strength Primer: Seven Days",
+            "description": "A free one-week introduction to resistance training. Seven short sessions you can do with a pair of dumbbells, designed to prove to yourself that you will actually turn up before you pay for anything.",
+            "trainer": {
+              "_id": "6aae54dd157abb66d69eb347",
+              "name": "Marcus Reid",
+              "avatar": "https://res.cloudinary.com/dpykpnlkx/image/upload/fitlab/seed/avatar-marcus.jpg"
+            },
+            "price": 0,
+            "thumbnail": "https://res.cloudinary.com/dpykpnlkx/image/upload/fitlab/seed/course-primer.jpg",
+            "thumbnailPublicId": "fitlab/seed/course-primer",
+            "category": "Strength Training",
+            "level": "Beginner",
+            "isPublished": true,
+            "publishedAt": "2026-06-16T13:24:43.563Z",
+            "totalEnrollments": 18,
+            "averageRating": 4.5,
+            "totalReviews": 14,
+            "createdAt": "2026-06-16T13:24:43.563Z",
+            "updatedAt": "2026-09-26T14:06:46.012Z",
+            "__v": 0,
+            "totalSections": 1,
+            "totalLessons": 7,
+            "totalDuration": 80
+          },
+          {
+            "_id": "6aae54dd157abb66d69eb364",
+            "title": "Morning Yoga Flow",
+            "description": "Start every day with intention, flexibility and calm. A six-week morning practice that takes twenty minutes and meets you where you are, building from floor-based openers to a standing flow you will actually remember.",
+            "trainer": {
+              "_id": "6aae54dd157abb66d69eb348",
+              "name": "Priya Anand",
+              "avatar": "https://res.cloudinary.com/dpykpnlkx/image/upload/fitlab/seed/avatar-priya.jpg"
+            },
+            "price": 59,
+            "thumbnail": "https://res.cloudinary.com/dpykpnlkx/image/upload/fitlab/seed/course-yoga.jpg",
+            "thumbnailPublicId": "fitlab/seed/course-yoga",
+            "category": "Yoga",
+            "level": "Beginner",
+            "isPublished": true,
+            "publishedAt": "2026-01-23T03:24:43.563Z",
+            "totalEnrollments": 15,
+            "averageRating": 4.5,
+            "totalReviews": 8,
+            "createdAt": "2026-01-23T03:24:43.563Z",
+            "updatedAt": "2026-09-30T09:42:33.979Z",
+            "__v": 0,
+            "totalSections": 4,
+            "totalLessons": 11,
+            "totalDuration": 162
+          },
+          {
+            "_id": "6aae54dd157abb66d69eb365",
+            "title": "Mobility for Lifters",
+            "description": "Targeted mobility work for people who lift heavy and move badly. Addresses the ankles, hips, thoracic spine and shoulders that limit your squat depth and overhead position, with protocols short enough to do before you train.",
+            "trainer": {
+              "_id": "6aae54dd157abb66d69eb348",
+              "name": "Priya Anand",
+              "avatar": "https://res.cloudinary.com/dpykpnlkx/image/upload/fitlab/seed/avatar-priya.jpg"
+            },
+            "price": 45,
+            "thumbnail": "https://res.cloudinary.com/dpykpnlkx/image/upload/fitlab/seed/course-mobility.jpg",
+            "thumbnailPublicId": "fitlab/seed/course-mobility",
+            "category": "Flexibility",
+            "level": "All Levels",
+            "isPublished": true,
+            "publishedAt": "2026-05-02T19:24:43.563Z",
+            "totalEnrollments": 12,
+            "averageRating": 4.7,
+            "totalReviews": 6,
+            "createdAt": "2026-05-02T19:24:43.563Z",
+            "updatedAt": "2026-10-18T13:24:08.594Z",
+            "__v": 0,
+            "totalSections": 4,
+            "totalLessons": 11,
+            "totalDuration": 155
+          },
+          "... (9 more items)"
+        ],
+        "priceCeiling": 95,
+        "pagination": {
+          "page": 1,
+          "limit": 12,
+          "total": 12,
+          "totalPages": 1
+        }
+      }
+    },
+    {
+      "url": "https://fit-lab-psi.vercel.app/?_rsc=ahh3g",
+      "status": 200,
+      "method": "GET",
+      "resource_type": "fetch",
+      "format": "rsc",
+      "records_parsed": 17,
+      "module_imports_filtered": 13,
+      "unresolved_references_count": 15,
+      "decoding_incomplete": true,
+      "extracted_entity_count": 0,
+      "metadata": {
+        "title": "FitLab - Premium Fitness Education",
+        "description": "Learn from elite trainers who have lived what they teach. Structured fitness courses designed for people serious about results."
+      }
+    }
+  ],
+  "extraction_method": "deterministic:json_api+html_cards+html_main_content",
+  "warnings": [
+    "2 RSC payload(s) had incomplete/client-referenced decoding; using rendered HTML fallback."
+  ],
+  "errors": [],
+  "crawl_timestamp": "2026-12-19T15:49:30.525032+00:00"
+}

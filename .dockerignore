@@ -1,16 +1,32 @@
 # secrets: passed at run time by docker-compose (env_file), never baked into the image
 .env
 
-# not needed by the API
+# virtual environments and caches
+.venv/
+**/.venv/
 __pycache__/
 **/__pycache__/
+.pytest_cache/
+**/.pytest_cache/
 .ipynb_checkpoints/
+**/.ipynb_checkpoints/
 .virtual_documents/
+**/.virtual_documents/
 .vscode/
+.git/
+
+# notebooks, sample outputs, and test artifacts not needed in runtime image
 *.ipynb
 crawler/
+tests/
+web_crawl/tests/
+web_crawl/recommendation/tests/
+web_crawl/.rec_cache/
+web_crawl/output*.json
+web_crawl/recommendations.json
 .cortex_search_urls.json
 results.json
 *.pdf
+Intent_classifier/loss_curve.png
 docker/
 docker-compose*.yaml

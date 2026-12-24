@@ -5,10 +5,12 @@ uvicorn's without turning on every library's INFO logging (httpx logs each reque
 
 import logging
 
+from app.core.config import LOG_LEVEL
+
 log = logging.getLogger("cortex")
 if not log.handlers:
     _handler = logging.StreamHandler()
     _handler.setFormatter(logging.Formatter("%(levelname)s:     %(name)s  %(message)s"))
     log.addHandler(_handler)
-    log.setLevel(logging.INFO)
+    log.setLevel(getattr(logging, LOG_LEVEL, logging.INFO))
     log.propagate = False

@@ -1,12 +1,13 @@
-# Local testing Compose configuration with a local pgvector container.
-# Production `docker-compose.yaml` stays untouched (no pgvector container in production).
+# Local testing Compose configuration with a local pgvector container + loopback-bound Redis.
+# Production `docker-compose.yaml` keeps Redis strictly private (not exposed on host ports).
 #
-# Run both API + local pgvector in Docker:
+# Run API + Redis + local pgvector in Docker:
 #   docker compose -f docker-compose.yaml -f docker-compose.local.yaml up --build
 #
-# Or start ONLY local pgvector (on localhost:5433) while running uvicorn natively on Mac:
-#   docker compose -f docker-compose.local.yaml up -d pgvector
+# Or start ONLY local pgvector + Redis while running uvicorn natively on Mac:
+#   docker compose -f docker-compose.yaml -f docker-compose.local.yaml up -d pgvector redis
 #   Host="postgresql://cortex_admin:cortex_dev_password@localhost:5433/cortex?sslmode=disable" \
+#   REDIS_ENABLED=true REDIS_URL="redis://127.0.0.1:6379/0" \
 #   INGESTION_WORKER=off uvicorn app.main:app --reload --port 8000 --env-file .env
 
 services:
@@ -18,10 +19,14 @@ services:
       POSTGRES_PASSWORD: cortex_dev_password
       POSTGRES_DB: cortex
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - cortex_local_pgdata:/var/lib/postgresql/data
       - ./docker/local-postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./web_crawl/recommendation/storage/migrations/001_initial_recommendation_schema.sql:/docker-entrypoint-initdb.d/02-rec-init.sql:ro
+      - ./website_ingestion/migrations/002_universal_ingestion_schema.sql:/docker-entrypoint-initdb.d/03-ing-init.sql:ro
+    networks:
+      - cortex-internal
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U cortex_admin -d cortex"]
       interval: 3s
@@ -29,17 +34,45 @@ services:
       retries: 10
     restart: unless-stopped
 
+  redis:
+    image: redis:7.4-alpine
+    container_name: cortex-redis
+    command:
+      - redis-server
+      - --maxmemory
+      - 512mb
+      - --maxmemory-policy
+      - allkeys-lfu
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+    # Bind to loopback only for local testing (never expose 0.0.0.0:6379)
+    ports:
+      - "127.0.0.1:6379:6379"
+    networks:
+      - cortex-internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
   rag-service:
     build: .
     depends_on:
       pgvector:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
-      # Enables local-only pgvector file storage routes (disabled in production)
       APP_ENV: "local"
-      # Overrides `Host` from .env so local testing never touches Render Postgres
       Host: postgresql://cortex_admin:cortex_dev_password@pgvector:5432/cortex?sslmode=disable
-      # Prevents local container from consuming live SQS jobs
+      REC_STORAGE_BACKEND: "postgres"
+      REC_PG_DSN: postgresql://cortex_admin:cortex_dev_password@pgvector:5432/cortex?sslmode=disable
+      REDIS_ENABLED: "true"
+      REDIS_URL: redis://redis:6379/0
       INGESTION_WORKER: "off"
 
 volumes:
