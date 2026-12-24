@@ -47,21 +47,82 @@ class _LazyGroqClient:
             self._client = None
 
 
+class _DirectVoyageEmbedding:
+    """Direct async Voyage AI embedding client (bypasses LlamaIndex's Hugging Face tokenizer download)."""
+
+    def __init__(
+        self,
+        *,
+        model_name: str,
+        api_key: str,
+        output_dimension: int,
+        batch_size: int = 64,
+        max_batch_chars: int = 200_000,
+        client: Any | None = None,
+    ) -> None:
+        self.model_name = model_name
+        self.output_dimension = output_dimension
+        self.batch_size = max(1, batch_size)
+        self.max_batch_chars = max(1_000, max_batch_chars)
+        if client is not None:
+            self._aclient = client
+        else:
+            import voyageai
+
+            self._aclient = voyageai.AsyncClient(api_key=api_key, max_retries=2)
+
+    def _iter_batches(self, texts: list[str]):
+        batch: list[str] = []
+        chars = 0
+        for text in texts:
+            t_len = len(text)
+            if batch and (len(batch) >= self.batch_size or chars + t_len > self.max_batch_chars):
+                yield batch
+                batch = []
+                chars = 0
+            batch.append(text)
+            chars += t_len
+        if batch:
+            yield batch
+
+    async def _aembed(self, texts: list[str], input_type: str | None = None) -> list[list[float]]:
+        if not texts:
+            return []
+        embeddings: list[list[float]] = []
+        for batch in self._iter_batches(texts):
+            resp = await self._aclient.embed(
+                batch,
+                model=self.model_name,
+                input_type=input_type,
+                truncation=True,
+                output_dimension=self.output_dimension,
+            )
+            embeddings.extend(resp.embeddings)
+        return embeddings
+
+    async def aget_query_embedding(self, query: str) -> list[float]:
+        return (await self._aembed([query], input_type="query"))[0]
+
+    async def aget_text_embedding(self, text: str) -> list[float]:
+        return (await self._aembed([text], input_type="document"))[0]
+
+    async def aget_text_embedding_batch(self, texts: list[str], **kwargs: Any) -> list[list[float]]:
+        return await self._aembed(texts, input_type="document")
+
+
 class _LazyVoyageEmbedding:
-    """Delays VoyageEmbedding instantiation until first use."""
+    """Delays direct Voyage AI embedding client instantiation until first use."""
 
     def __init__(self) -> None:
         self._model: Any = None
 
     def get(self) -> Any:
         if self._model is None:
-            from llama_index.embeddings.voyageai import VoyageEmbedding
-
             if not config.VOYAGE_API_KEY:
                 raise RuntimeError("VOYAGE_API_KEY is not set.")
-            self._model = VoyageEmbedding(
+            self._model = _DirectVoyageEmbedding(
                 model_name=config.VOYAGE_MODEL,
-                voyage_api_key=config.VOYAGE_API_KEY,
+                api_key=config.VOYAGE_API_KEY,
                 output_dimension=config.EMBED_DIM,
             )
         return self._model
