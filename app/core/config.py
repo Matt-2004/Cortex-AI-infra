@@ -221,6 +221,9 @@ REC_BOOTSTRAP_WEBSITE_ID = _env("REC_BOOTSTRAP_WEBSITE_ID")
 # ── Universal Website Ingestion ─────────────────────────────────────────────
 INGESTION_MAX_CONCURRENT_JOBS = max(1, _env_int("INGESTION_MAX_CONCURRENT_JOBS", default=2))
 REQUIRE_TENANT_AUTH = _env_bool("REQUIRE_TENANT_AUTH", default=False)
+# Auto-create dedicated AI tables (`rec_*`, `ing_*`) with IF NOT EXISTS on startup.
+# Never modifies backend-owned tables (`public.documents`, `public.document_chunks`, etc.).
+AUTO_CREATE_AI_TABLES = _env_bool("AUTO_CREATE_AI_TABLES", default=True)
 
 # ── HTTP Rate Limiting ──────────────────────────────────────────────────────
 RATE_LIMIT_ENABLED = _env_bool("RATE_LIMIT_ENABLED", default=True)

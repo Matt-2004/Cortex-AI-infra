@@ -108,8 +108,7 @@ class WebsiteIngestionService:
             await asyncio.to_thread(self._embeddings.load)
             if (
                 isinstance(self._store, PostgresIngestionStore)
-                and config.LOCAL_STORAGE_ENABLED
-                and ".render.com" not in (self._store.dsn or "").lower()
+                and (config.LOCAL_STORAGE_ENABLED or config.AUTO_CREATE_AI_TABLES)
             ):
                 await asyncio.to_thread(self._store.run_migrations)
 

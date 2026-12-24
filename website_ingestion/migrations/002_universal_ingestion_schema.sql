@@ -4,7 +4,13 @@
 -- `public.organizations`, `public.users`) remain completely untouched.
 -- Entity vector index lives separately in `rec_entities` (001_initial_recommendation_schema.sql).
 
-CREATE EXTENSION IF NOT EXISTS vector;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector') THEN
+        CREATE EXTENSION vector;
+    END IF;
+END
+$$;
 
 CREATE TABLE IF NOT EXISTS ing_websites (
     website_id             TEXT PRIMARY KEY,

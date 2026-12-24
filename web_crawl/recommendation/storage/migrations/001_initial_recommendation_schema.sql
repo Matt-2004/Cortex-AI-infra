@@ -2,7 +2,13 @@
 -- PostgreSQL + JSONB + pgvector + Full-Text Search
 -- Uses dedicated `rec_*` tables so external backend tables remain untouched.
 
-CREATE EXTENSION IF NOT EXISTS vector;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector') THEN
+        CREATE EXTENSION vector;
+    END IF;
+END
+$$;
 
 CREATE TABLE IF NOT EXISTS rec_entity_schemas (
     entity_type       TEXT PRIMARY KEY,

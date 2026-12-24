@@ -103,11 +103,10 @@ class RecommendationService:
         if self._pipeline is None:
             try:
                 self._pipeline = await asyncio.to_thread(RecommendationPipeline, self._rec_config)
-                # In local dev only (never against Render production DB), ensure rec_* pgvector tables exist
+                # Ensure dedicated `rec_*` pgvector tables exist (idempotent IF NOT EXISTS; never touches `public.*`)
                 if (
                     self._rec_config.storage.backend == "postgres"
-                    and config.LOCAL_STORAGE_ENABLED
-                    and ".render.com" not in (self._rec_config.storage.pg_dsn or "").lower()
+                    and (config.LOCAL_STORAGE_ENABLED or config.AUTO_CREATE_AI_TABLES)
                     and hasattr(self._pipeline.repository, "run_migrations")
                 ):
                     await asyncio.to_thread(self._pipeline.repository.run_migrations)
