@@ -11,12 +11,13 @@ RETURNS
                                      with code removed (max 350 chars), used for "who are you?"
 """
 
+from app.core import config
 from app.repositories import chunks
 from app.services.retrieval.code_filter import strip_code
 
 
 async def list_sources(organization_id: str) -> list[dict]:
-    return await chunks.list_documents(organization_id)
+    return await chunks.list_documents(organization_id) if config.PG_DSN else []
 
 
 async def delete_source(document_id: str) -> bool:

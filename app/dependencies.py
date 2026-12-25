@@ -25,7 +25,7 @@ def get_container(request: Request) -> AppContainer:
     return container
 
 
-def get_tenant_id(request: Request) -> str:
+def request_tenant_id(request: Request) -> str | None:
     """Resolve authenticated tenant identity from request state or trusted gateway header."""
     state_tenant = getattr(request.state, "tenant_id", None)
     if isinstance(state_tenant, str) and state_tenant.strip():
@@ -39,13 +39,26 @@ def get_tenant_id(request: Request) -> str:
     if header_tenant:
         return header_tenant[:128]
 
+    return None
+
+
+def resolve_organization(request: Request, organization_id: str | None = None) -> str:
+    tenant = request_tenant_id(request)
+    if tenant is not None:
+        if organization_id is not None and tenant != organization_id:
+            raise ServiceError(403, "Organization does not match the request tenant.", code="tenant_mismatch")
+        return tenant
     if config.REQUIRE_TENANT_AUTH:
         raise ServiceError(
             401,
             "Authenticated tenant identity (X-Tenant-Id) is required.",
             code="unauthorized_tenant",
         )
-    return "default"
+    return organization_id or "default"
+
+
+def get_tenant_id(request: Request) -> str:
+    return resolve_organization(request)
 
 
 def get_cache_service(request: Request) -> CacheService:

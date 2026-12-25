@@ -6,6 +6,7 @@ with centralized Redis cache-aside, stampede protection, and versioned keys.
 from __future__ import annotations
 
 import asyncio
+import inspect
 from typing import Any
 
 from app.core import config
@@ -207,6 +208,7 @@ class IntentService:
         *,
         tenant_id: str | None = None,
         bypass_cache: bool = False,
+        return_query_vector: bool = False,
     ) -> dict[str, Any]:
         """Classify user text via cache-aside without blocking the FastAPI event loop."""
         cleaned = self._validate_inputs(text, context)
@@ -218,10 +220,21 @@ class IntentService:
             )
 
         cache_key = self.build_cache_key(cleaned, context, tenant_id=tenant_id)
+        captured_vector: dict[str, Any] = {"vector": None, "model": None}
 
         async def _compute() -> dict[str, Any]:
             try:
-                raw = await asyncio.to_thread(self._pipeline.classify, cleaned, context)
+                if return_query_vector and "include_query_vector" in inspect.signature(
+                    self._pipeline.classify
+                ).parameters:
+                    raw = await asyncio.to_thread(
+                        self._pipeline.classify,
+                        cleaned,
+                        context,
+                        include_query_vector=True,
+                    )
+                else:
+                    raw = await asyncio.to_thread(self._pipeline.classify, cleaned, context)
             except InferenceError as exc:
                 raise InferenceServiceError(str(exc)) from exc
             except Exception as exc:
@@ -229,6 +242,10 @@ class IntentService:
                 raise InferenceServiceError(
                     f"Intent classification failed: {type(exc).__name__}"
                 ) from exc
+
+            if return_query_vector and raw.get("_query_vector") is not None:
+                captured_vector["vector"] = raw.get("_query_vector")
+                captured_vector["model"] = raw.get("_query_vector_model")
 
             return {
                 "intent": raw.get("intent"),
@@ -247,6 +264,7 @@ class IntentService:
             # Never cache transient LLM fallback failures
             return not bool(res.get("_transient_failure", False))
 
+        vector_extras: dict[str, Any] = {}
         if self._cache is not None:
             computed = await self._cache.get_or_compute(
                 key=cache_key,
@@ -261,19 +279,31 @@ class IntentService:
             payload = {k: v for k, v in computed.value.items() if k != "_transient_failure"}
             if computed.cached:
                 self._cache.metrics.record_model_inference_avoided()
+            if return_query_vector and captured_vector["vector"] is not None:
+                vector_extras = {
+                    "_query_vector": captured_vector["vector"],
+                    "_query_vector_model": captured_vector["model"],
+                }
             return {
                 **payload,
                 "cached": computed.cached,
                 "cached_at": computed.cached_at,
                 "cache_ttl_remaining": computed.ttl_remaining,
+                **vector_extras,
             }
 
         # No cache service configured -> still deduplicate in-flight identical requests
         raw_res, _ = await self._local_sf.run(cache_key, _compute)
         payload = {k: v for k, v in raw_res.items() if k != "_transient_failure"}
+        if return_query_vector and captured_vector["vector"] is not None:
+            vector_extras = {
+                "_query_vector": captured_vector["vector"],
+                "_query_vector_model": captured_vector["model"],
+            }
         return {
             **payload,
             "cached": False,
             "cached_at": None,
             "cache_ttl_remaining": None,
+            **vector_extras,
         }

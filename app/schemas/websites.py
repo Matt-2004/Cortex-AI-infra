@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from typing import Any
+from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
 from website_ingestion.schemas import IngestionOptions
 
@@ -14,6 +15,7 @@ class WebsiteIngestRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    organization_id: UUID | None = Field(default=None, validation_alias=AliasChoices("organization_id", "organizationId"))
     url: str = Field(..., min_length=1, max_length=2048)
     website_id: str | None = Field(default=None, max_length=128)
     options: IngestionOptions | None = None

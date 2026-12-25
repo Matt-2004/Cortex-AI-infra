@@ -9,6 +9,7 @@ ai_service.py: unified AI orchestration layer connecting:
 
 from __future__ import annotations
 
+import inspect
 import json
 import re
 from typing import Any, Protocol
@@ -18,7 +19,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from app.core import config
 from app.core.errors import ValidationServiceError
 from app.core.logs import log
-from app.services.chat.answer import answer_stream
+from app.services.chat.answer import answer_stream, sse
 from app.services.crawl_service import CrawlService
 from app.services.documents import local_storage
 from app.services.intent_service import IntentService
@@ -44,6 +45,14 @@ class IntentPipelineHandler(Protocol):
         ...
 
 
+def _accepts_kwarg(fn: Any, name: str) -> bool:
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+    return name in params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
+
+
 class PolicyRAGPipelineHandler:
     """Routes policy questions to organization-scoped RAG (`public.document_chunks`)
     or website-scoped ingested document chunks (`ing_document_chunks`).
@@ -65,6 +74,8 @@ class PolicyRAGPipelineHandler:
         website_id: str | None = None,
         session_id: str | None = None,
         context: dict[str, Any] | None = None,
+        query_vector: Any | None = None,
+        query_vector_model: str | None = None,
     ) -> dict[str, Any]:
         org_id = organization_id or (context.get("organization_id") if isinstance(context, dict) else None)
         top_k = 6
@@ -79,12 +90,17 @@ class PolicyRAGPipelineHandler:
                 tenant_id=tenant_id,
             )
             if website_rec is not None and website_rec.capabilities.policy_question.get("ready"):
-                res = await self._website_ingestion_service.retrieve_website_policy(
-                    website_id,
-                    tenant_id=tenant_id,
-                    question=message,
-                    top_k=top_k,
-                )
+                retrieve_fn = self._website_ingestion_service.retrieve_website_policy
+                retrieve_kwargs: dict[str, Any] = {
+                    "tenant_id": tenant_id,
+                    "question": message,
+                    "top_k": top_k,
+                }
+                if query_vector is not None and _accepts_kwarg(retrieve_fn, "query_vector"):
+                    retrieve_kwargs["query_vector"] = query_vector
+                    if _accepts_kwarg(retrieve_fn, "query_vector_model"):
+                        retrieve_kwargs["query_vector_model"] = query_vector_model
+                res = await retrieve_fn(website_id, **retrieve_kwargs)
                 return {
                     "pipeline": self.name,
                     "status": "completed",
@@ -114,12 +130,22 @@ class PolicyRAGPipelineHandler:
         tokens: list[str] = []
         stream_error: str | None = None
 
+        stream_kwargs: dict[str, Any] = {"session_id": session_id}
+        if (
+            query_vector is not None
+            and (query_vector_model is None or query_vector_model == config.VOYAGE_MODEL)
+            and _accepts_kwarg(self._stream_fn, "query_vector")
+        ):
+            stream_kwargs["query_vector"] = (
+                query_vector.tolist() if hasattr(query_vector, "tolist") else list(query_vector)
+            )
+
         async for raw_event in self._stream_fn(
             normalized_org_id,
             message,
             top_k,
             [],
-            session_id=session_id,
+            **stream_kwargs,
         ):
             event_name, payload = _parse_sse_chunk(raw_event)
             if event_name == "sources" and isinstance(payload, list):
@@ -169,6 +195,8 @@ class RecommendationPipelineHandler:
         website_id: str | None = None,
         session_id: str | None = None,
         context: dict[str, Any] | None = None,
+        query_vector: Any | None = None,
+        query_vector_model: str | None = None,
     ) -> dict[str, Any]:
         top_k: int | None = None
         retrieval_mode = "hybrid_rerank"
@@ -178,12 +206,21 @@ class RecommendationPipelineHandler:
             if isinstance(context.get("retrieval_mode"), str):
                 retrieval_mode = context["retrieval_mode"]
 
-        rec_data = await self._recommendation_service.recommend(
-            message,
-            website_id=website_id,
-            top_k=top_k,
-            retrieval_mode=retrieval_mode,
-        )
+        rec_kwargs: dict[str, Any] = {
+            "website_id": website_id,
+            "top_k": top_k,
+            "retrieval_mode": retrieval_mode,
+        }
+        if query_vector is not None and _accepts_kwarg(
+            self._recommendation_service.recommend, "query_vector"
+        ):
+            rec_kwargs["query_vector"] = query_vector
+            if _accepts_kwarg(self._recommendation_service.recommend, "query_vector_model"):
+                rec_kwargs["query_vector_model"] = query_vector_model
+        if _accepts_kwarg(self._recommendation_service.recommend, "language"):
+            rec_kwargs["language"] = intent_result.get("language")
+
+        rec_data = await self._recommendation_service.recommend(message, **rec_kwargs)
         return {
             "pipeline": self.name,
             "status": "completed",
@@ -397,11 +434,16 @@ class AIService:
 
         # 1. Always classify intent first (tenant-scoped caching via website_id or organization_id)
         tenant_scope = website_id or (str(organization_id) if organization_id else None)
-        intent_result = await self.intent_service.classify(
-            message,
-            context=context,
-            tenant_id=tenant_scope,
-        )
+        classify_kwargs: dict[str, Any] = {
+            "context": context,
+            "tenant_id": tenant_scope,
+        }
+        if _accepts_kwarg(self.intent_service.classify, "return_query_vector"):
+            classify_kwargs["return_query_vector"] = True
+        intent_result = await self.intent_service.classify(message, **classify_kwargs)
+        # Strip internal query vector immediately so it never leaks into API responses
+        query_vector = intent_result.pop("_query_vector", None)
+        query_vector_model = intent_result.pop("_query_vector_model", None)
 
         # 2. Only invoke web crawling when explicitly requested (never on ordinary chat messages)
         crawl_result: dict[str, Any] | None = None
@@ -471,14 +513,19 @@ class AIService:
                 "data": None,
             }
         else:
-            pipeline_result = await handler.execute(
-                message=message,
-                intent_result=intent_result,
-                organization_id=str(organization_id) if organization_id else None,
-                website_id=website_id,
-                session_id=session_id,
-                context=context,
-            )
+            exec_kwargs: dict[str, Any] = {
+                "message": message,
+                "intent_result": intent_result,
+                "organization_id": str(organization_id) if organization_id else None,
+                "website_id": website_id,
+                "session_id": session_id,
+                "context": context,
+            }
+            if query_vector is not None and _accepts_kwarg(handler.execute, "query_vector"):
+                exec_kwargs["query_vector"] = query_vector
+                if _accepts_kwarg(handler.execute, "query_vector_model"):
+                    exec_kwargs["query_vector_model"] = query_vector_model
+            pipeline_result = await handler.execute(**exec_kwargs)
 
         return {
             "status": pipeline_result["status"],
@@ -487,3 +534,227 @@ class AIService:
             "crawl": crawl_result,
             "website_id": website_id,
         }
+
+    async def process_stream(self, request: Any, *, tenant_id: str | None = None):
+        """Stream `/api/v1/ai/process/stream` as SSE events for low time-to-first-token UX.
+
+        Event sequence:
+          - `event: intent`  -> classified intent payload (without internal vector)
+          - `event: crawl`   -> optional, only when `crawl=true`
+          - For `policy`:    `event: sources`, repeated `event: token`, `event: done`
+          - For other paths: `event: result` (full standardized envelope), `event: done`
+          - On failure:      `event: error`, `event: done`
+        """
+        try:
+            message = (getattr(request, "message", None) or "").strip()
+            if not message:
+                yield sse("error", {"message": "Message cannot be empty."})
+                yield sse("done", {})
+                return
+
+            website_id = getattr(request, "website_id", None)
+            website_url = getattr(request, "website_url", None)
+            organization_id = getattr(request, "organization_id", None)
+            session_id = getattr(request, "session_id", None)
+            raw_context = getattr(request, "context", None)
+            context = dict(raw_context) if isinstance(raw_context, dict) else {}
+            if tenant_id:
+                context["_tenant_id"] = tenant_id
+            explicit_crawl = bool(getattr(request, "crawl", False))
+            crawl_options = getattr(request, "crawl_options", None)
+
+            tenant_scope = website_id or (str(organization_id) if organization_id else None)
+            classify_kwargs: dict[str, Any] = {
+                "context": context,
+                "tenant_id": tenant_scope,
+            }
+            if _accepts_kwarg(self.intent_service.classify, "return_query_vector"):
+                classify_kwargs["return_query_vector"] = True
+            intent_result = await self.intent_service.classify(message, **classify_kwargs)
+            query_vector = intent_result.pop("_query_vector", None)
+            query_vector_model = intent_result.pop("_query_vector_model", None)
+
+            yield sse("intent", intent_result)
+
+            crawl_result: dict[str, Any] | None = None
+            if explicit_crawl:
+                if not website_url:
+                    yield sse(
+                        "error",
+                        {"message": "website_url is required when crawl=true is explicitly requested."},
+                    )
+                    yield sse("done", {})
+                    return
+                opts_dict = (
+                    crawl_options.model_dump(exclude_none=True)
+                    if hasattr(crawl_options, "model_dump")
+                    else dict(crawl_options or {})
+                )
+                crawl_result = await self.crawl_service.crawl(
+                    website_url,
+                    options=opts_dict,
+                    tenant_scope=tenant_scope,
+                )
+                if (
+                    crawl_result.get("success")
+                    and self.recommendation_service is not None
+                    and self.recommendation_service.is_ready
+                ):
+                    await self.recommendation_service.ingest(
+                        crawl_result.get("data"),
+                        website_id=website_id,
+                        source_url=crawl_result.get("final_url") or crawl_result.get("url"),
+                    )
+                if crawl_result.get("success") and organization_id and config.LOCAL_STORAGE_ENABLED:
+                    try:
+                        await self._index_crawled_policy_local(
+                            crawl_result=crawl_result,
+                            organization_id=str(organization_id),
+                        )
+                    except Exception as exc:
+                        log.warning("Local policy indexing skipped during stream crawl: %s", exc)
+                yield sse("crawl", crawl_result)
+
+            canonical_intent = intent_result.get("canonical_intent")
+            if not canonical_intent:
+                yield sse(
+                    "result",
+                    {
+                        "status": "clarification_needed",
+                        "intent": intent_result,
+                        "pipeline": {
+                            "pipeline": "none",
+                            "status": "clarification_needed",
+                            "implemented": True,
+                            "message": intent_result.get("message"),
+                            "data": None,
+                        },
+                        "crawl": crawl_result,
+                        "website_id": website_id,
+                    },
+                )
+                yield sse("done", {})
+                return
+
+            # Stream Policy RAG tokens directly so users see the first tokens immediately
+            if canonical_intent == "policy":
+                org_id = organization_id or (
+                    context.get("organization_id") if isinstance(context, dict) else None
+                )
+                top_k = 6
+                if isinstance(context, dict) and context.get("top_k") is not None:
+                    top_k = max(1, min(10, int(context["top_k"])))
+
+                # 1. Website-scoped crawled policy RAG stream
+                if not org_id and website_id and self.website_ingestion_service is not None:
+                    website_rec = self.website_ingestion_service.store.get_website(
+                        website_id,
+                        tenant_id=tenant_id,
+                    )
+                    if website_rec is not None and website_rec.capabilities.policy_question.get("ready"):
+                        async for event_chunk in self.website_ingestion_service.stream_website_policy(
+                            website_id,
+                            tenant_id=tenant_id,
+                            question=message,
+                            top_k=top_k,
+                            query_vector=query_vector,
+                            query_vector_model=query_vector_model,
+                        ):
+                            yield event_chunk
+                        return
+
+                # 2. Organization-scoped uploaded documents RAG stream
+                if org_id:
+                    try:
+                        normalized_org_id = str(UUID(str(org_id)))
+                    except ValueError:
+                        yield sse("error", {"message": "organization_id must be a valid UUID."})
+                        yield sse("done", {})
+                        return
+
+                    policy_handler = self.handlers.get("policy")
+                    stream_fn = getattr(policy_handler, "_stream_fn", answer_stream)
+                    stream_kwargs: dict[str, Any] = {"session_id": session_id}
+                    if (
+                        query_vector is not None
+                        and (query_vector_model is None or query_vector_model == config.VOYAGE_MODEL)
+                        and _accepts_kwarg(stream_fn, "query_vector")
+                    ):
+                        stream_kwargs["query_vector"] = (
+                            query_vector.tolist()
+                            if hasattr(query_vector, "tolist")
+                            else list(query_vector)
+                        )
+                    async for event_chunk in stream_fn(
+                        normalized_org_id,
+                        message,
+                        top_k,
+                        [],
+                        **stream_kwargs,
+                    ):
+                        yield event_chunk
+                    return
+
+                # 3. Missing context
+                yield sse(
+                    "result",
+                    {
+                        "status": "context_required",
+                        "intent": intent_result,
+                        "pipeline": {
+                            "pipeline": "policy_rag_pipeline",
+                            "status": "context_required",
+                            "implemented": True,
+                            "message": (
+                                "organization_id (UUID) or an ingested website_id with indexed policy documents "
+                                "is required to run tenant-isolated policy RAG retrieval."
+                            ),
+                            "data": None,
+                        },
+                        "crawl": crawl_result,
+                        "website_id": website_id,
+                    },
+                )
+                yield sse("done", {})
+                return
+
+            # Recommendation, agentic, or custom handlers emit structured result event
+            handler = self.handlers.get(canonical_intent)
+            if handler is None:
+                pipeline_result = {
+                    "pipeline": f"{canonical_intent}_pipeline",
+                    "status": "not_implemented",
+                    "implemented": False,
+                    "message": f"No pipeline handler is registered for intent '{canonical_intent}'.",
+                    "data": None,
+                }
+            else:
+                exec_kwargs: dict[str, Any] = {
+                    "message": message,
+                    "intent_result": intent_result,
+                    "organization_id": str(organization_id) if organization_id else None,
+                    "website_id": website_id,
+                    "session_id": session_id,
+                    "context": context,
+                }
+                if query_vector is not None and _accepts_kwarg(handler.execute, "query_vector"):
+                    exec_kwargs["query_vector"] = query_vector
+                    if _accepts_kwarg(handler.execute, "query_vector_model"):
+                        exec_kwargs["query_vector_model"] = query_vector_model
+                pipeline_result = await handler.execute(**exec_kwargs)
+
+            yield sse(
+                "result",
+                {
+                    "status": pipeline_result["status"],
+                    "intent": intent_result,
+                    "pipeline": pipeline_result,
+                    "crawl": crawl_result,
+                    "website_id": website_id,
+                },
+            )
+            yield sse("done", {})
+        except Exception as exc:
+            log.exception("Streaming AI process failed")
+            yield sse("error", {"message": f"{type(exc).__name__}: {exc}"})
+            yield sse("done", {})

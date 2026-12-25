@@ -24,18 +24,21 @@ ANCHORS_PER_LABEL_LANG = 20
 _CLASS_ANCHOR_DESCRIPTIONS: dict[str, list[str]] = {
     "policy questions": [
         "Questions about store return policy, refund timeline, warranty coverage, shipping fees, payment rules, or uncertainty about whether an action is allowed.",
+        "Questions about membership rules, cancellation policy, course enrollment terms, hotel check-in check-out times, booking fees, privacy policy, or business hours.",
         "สอบถามเงื่อนไขนโยบายร้านค้า การคืนสินค้า การขอคืนเงิน การรับประกัน ค่าจัดส่ง หรือไม่แน่ใจว่าตามกฎทำได้หรือไม่",
         "咨询店铺退换货政策、退款到账时间、官方保修范围、运费包邮规则，或不确定某种情况按规定能不能退换",
         "ဆိုင်၏ ပစ္စည်းပြန်လဲလှယ်ခြင်း၊ ငွေပြန်အမ်းခြင်း၊ အာမခံစည်းကမ်းချက်၊ ပို့ဆောင်ခနှင့် စည်းမျဉ်းအရ ခွင့်ပြုမပြု မသေချာ၍ မေးမြန်းခြင်း",
     ],
     "recommendation system": [
         "Asking for product recommendations, gift ideas, comparisons, or expressing indecision / choice paralysis and asking the assistant to pick or choose something for them.",
+        "Asking for recommendations on fitness courses, training programs, classes, hotels, rooms, restaurants, services, memberships, software plans, or events matching goals or budget.",
         "ขอคำแนะนำเลือกซื้อสินค้า ของขวัญ ซีรีส์ ร้านอาหาร หรือเลือกไม่ถูก คิดไม่ออก ตัดสินใจไม่ได้ อยากให้ช่วยเลือกให้สักอย่าง",
         "请求推荐商品礼物电影餐厅，或者表达选择困难、不知道买什么吃什么好、纠结拿不定主意、让助手帮忙挑选拍板",
         "ပစ္စည်း၊ လက်ဆောင်၊ ရုပ်ရှင်၊ စားသောက်ဆိုင် ညွှန်းပေးရန် သို့မဟုတ် ဘာရွေးရမှန်းမသိ ဝေခွဲမရဖြစ်၍ တစ်ခုခု ရွေးချယ်ဆုံးဖြတ်ပေးရန် တောင်းဆိုခြင်း",
     ],
     "agent": [
         "Direct or situational command asking the assistant to execute an action on the user's account, order, cart, schedule, email, bill, or support ticket.",
+        "Direct command to book a class, reserve a hotel room, cancel a membership or subscription, reschedule an appointment, or update account billing details.",
         "คำสั่งทางตรงหรือทางอ้อมให้ดำเนินการแทนในระบบ เช่น ยกเลิกออเดอร์ เลือกขนส่ง เช็กพัสดุ เลื่อนนัด ส่งอีเมล แก้ตะกร้า ชำระบิล หรือเปิดเคส",
         "直接或间接要求助手代为执行账户与订单操作：取消订单、选择快递发货、查物流、改期会议、转发邮件、增删购物车、缴费或报修",
         "အော်ဒါပယ်ဖျက်ခြင်း၊ ပို့ဆောင်နည်းရွေး၍အတည်ပြုခြင်း၊ ပါဆယ်စစ်ခြင်း၊ ရက်ချိန်းရွှေ့ခြင်း၊ အီးမေးလ်ပို့ခြင်း၊ ဘေလ်ဆောင်ခြင်းတို့ကို ဆောင်ရွက်ပေးရန် စေခိုင်းခြင်း",
@@ -46,6 +49,9 @@ _INDIRECT_CLASS_ANCHORS: dict[str, list[str]] = {
     "policy questions": [
         "I don't know how returns work here if I already threw away the box",
         "bought the wrong size on sale yesterday, am I stuck with it?",
+        "can I pause or cancel my gym membership without paying a penalty fee?",
+        "what is the refund policy if I drop a course after the first week?",
+        "what time is hotel check-in and do you allow late checkout?",
         "ไม่รู้ว่าถ้าแกะซีลพลาสติกออกแล้ว ยังส่งเคลมหรือขอคืนเงินได้อยู่มั้ย",
         "เผลอสั่งผิดสีแต่ร้านยังไม่ส่ง แบบนี้ต้องเสียค่าธรรมเนียมอะไรหรือเปล่า",
         "不太清楚凑单满减买的东西如果只退一件是怎么算退款的",
@@ -56,6 +62,9 @@ _INDIRECT_CLASS_ANCHORS: dict[str, list[str]] = {
     "recommendation system": [
         "I don't know what to choose, can you choose something for me?",
         "too many options and my brain is fried, surprise me with something good",
+        "recommend a beginner fitness or strength training course under $100",
+        "which yoga class or workout program is best for flexibility?",
+        "suggest a family-friendly hotel room or service plan within my budget",
         "เลือกไม่ถูกเลย ไม่รู้จะเอาอันไหนดี ช่วยเคาะเลือกให้สักอันหน่อย",
         "คิดไม่ออกเลยว่าจะซื้ออะไรดี แล้วแต่คุณเลย เอาที่คุ้มๆ",
         "完全不知道买啥好，选择困难症犯了，你直接帮我挑一个吧",
@@ -66,6 +75,8 @@ _INDIRECT_CLASS_ANCHORS: dict[str, list[str]] = {
     "agent": [
         "pick the cheapest shipping method on my open order and lock it in",
         "I'm running 15 minutes late for my 2pm call, push it back to 2:30",
+        "cancel my monthly gym membership right now and stop billing my card",
+        "book the Saturday morning yoga class for me and send confirmation",
         "เลือกขนส่งที่ถูกสุดให้ออเดอร์เมื่อกี้แล้วกดยืนยันให้เลย",
         "เปลี่ยนใจไม่เอารองเท้าคู่นั้นในตะกร้าแล้ว เอาออกให้ที",
         "帮我选最便宜的快递方式把刚下那单发了",
@@ -330,8 +341,8 @@ class VoyageSemanticMatcher:
             self._cache_put(text, vec)
         return vec
 
-    def score(self, text: str) -> tuple[np.ndarray, float]:
-        """Return (semantic_class_probs, peak_cosine_similarity) for a query string."""
+    def score_with_vector(self, text: str) -> tuple[np.ndarray, float, np.ndarray | None]:
+        """Return (semantic_class_probs, peak_cosine_similarity, voyage_query_vector_or_none)."""
         q_vec = self._get_query_vector(text)
         with self._lock:
             assert self._head_W is not None and self._head_b is not None
@@ -340,6 +351,7 @@ class VoyageSemanticMatcher:
             head_b = self._head_b
             anchor_matrix = self._anchor_matrix
             anchor_labels = self._anchor_labels
+            used_voyage = self.using_voyage
 
         head_logits = self._head_scale * (q_vec @ head_W) + head_b
         head_logits = head_logits - np.max(head_logits)
@@ -359,7 +371,13 @@ class VoyageSemanticMatcher:
 
         probs = (0.60 * p_head + 0.40 * p_knn).astype(np.float32)
         probs /= np.sum(probs)
-        return probs, float(np.max(class_sims))
+        reusable_vec = q_vec if (used_voyage and q_vec.shape == (self.voyage_dim,)) else None
+        return probs, float(np.max(class_sims)), reusable_vec
+
+    def score(self, text: str) -> tuple[np.ndarray, float]:
+        """Return (semantic_class_probs, peak_cosine_similarity) for a query string."""
+        probs, max_sim, _ = self.score_with_vector(text)
+        return probs, max_sim
 
     def close(self) -> None:
         with self._lock:

@@ -8,7 +8,8 @@ services:
     build:
       context: .
       args:
-        TF_PACKAGE: ${TF_PACKAGE:-tensorflow>=2.18.0,<2.20.0}
+        TF_PACKAGE: ${TF_PACKAGE:-}
+        INSTALL_BROWSER: "${INSTALL_BROWSER:-false}"
     container_name: cortex-ai-infra
     ports:
       - "${API_PORT:-8000}:8000"
@@ -22,8 +23,6 @@ services:
       INTENT_MODEL_DEVICE: ${INTENT_MODEL_DEVICE:-cpu}
       CRAWL4_AI_BASE_DIRECTORY: /tmp/cortex-crawl4ai
     volumes:
-      # Persistent read-only mount for trained intent model weights & labels
-      - ./Intent_classifier:/app/Intent_classifier:ro
       # Persistent cache for optional local HuggingFace/embedding weights across restarts
       - cortex_model_cache:/root/.cache/huggingface
     deploy:
@@ -33,7 +32,6 @@ services:
     networks:
       - cortex-internal
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health/live"]
       interval: 30s
       timeout: 5s
       start_period: 45s

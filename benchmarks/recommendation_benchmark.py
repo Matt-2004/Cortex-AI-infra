@@ -37,8 +37,8 @@ def main() -> int:
     )
     parser.add_argument(
         "--fitlab-json",
-        default="output_courses_processed.json",
-        help="Path to processed FitLab JSON (default: output_courses_processed.json).",
+        default="tests/fixtures/fitlab_courses_processed.json",
+        help="Path to processed FitLab JSON (default: tests/fixtures/fitlab_courses_processed.json).",
     )
     parser.add_argument(
         "-o",

@@ -119,3 +119,6 @@ async def lifespan(app: FastAPI):
         await container.cache.close()
         await clients.close_clients()
         await database.close()
+        from web_crawl.recommendation.storage.pg_driver import close_all_pg_pools
+
+        close_all_pg_pools()
