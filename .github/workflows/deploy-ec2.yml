@@ -7,6 +7,16 @@ on:
     paths-ignore:
       - "**.md"
       - "diagrams/**"
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+    paths-ignore:
+      - "**.md"
+      - "diagrams/**"
   workflow_dispatch:
     inputs:
       install_browser:
