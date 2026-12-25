@@ -116,7 +116,7 @@ async def test_multidomain_benchmark_runs_cleanly_with_zero_constraint_violation
     )
     report = await run_benchmark(
         config=cfg,
-        fitlab_json_path=Path(__file__).resolve().parents[2] / "output_courses_processed.json",
+        fitlab_json_path=Path(__file__).resolve().parents[2] / "fixtures" / "fitlab_courses_processed.json",
     )
     assert report["total_indexed_entities"] >= 20
     assert set(report["websites_indexed"]) == {"bkk_eats", "fitlab", "siamstay", "workhub"}

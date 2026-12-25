@@ -85,7 +85,9 @@ def _dsn_from_host(raw: str | None) -> tuple[str | None, str | None]:
     return dsn, host
 
 
-PG_DSN, PG_HOST = _dsn_from_host(_env("Host"))
+PG_DSN, PG_HOST = _dsn_from_host(
+    _env("Host", "HOST", "host", "PG_DSN", "DATABASE_URL", "ConnectionStrings__DefaultConnection")
+)
 
 # The backend's tables (EF Core migrations own them): documents are its rows, chunks are written
 # here, one row per chunk, and every search is limited to one organization_id.

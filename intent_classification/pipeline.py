@@ -43,7 +43,7 @@ class IntentClassifierConfig:
     fusion_sem_weight: float = 0.55
     semantic_temp: float = 0.06
     semantic_top_k: int = 5
-    semantic_relevance_floor: float = 0.46
+    semantic_relevance_floor: float = 0.40
 
     # Voyage AI semantic head + anchor embeddings
     voyage_api_key: str | None = None
@@ -131,7 +131,11 @@ class IntentClassifierPipeline:
 
     def _prediction_fusion(self, ctx: dict[str, Any], rule_res: dict[str, Any]) -> dict[str, Any]:
         p_clf, known_ratio = self.model.predict_probs(ctx["resolved_query"])
-        p_sem, max_sim = self.semantic_matcher.score(ctx["semantic_query"])
+        q_vec: np.ndarray | None = None
+        if hasattr(self.semantic_matcher, "score_with_vector"):
+            p_sem, max_sim, q_vec = self.semantic_matcher.score_with_vector(ctx["semantic_query"])
+        else:
+            p_sem, max_sim = self.semantic_matcher.score(ctx["semantic_query"])
 
         p_fused = (
             self.config.fusion_clf_weight * p_clf
@@ -153,7 +157,8 @@ class IntentClassifierPipeline:
         elif rule_res["conflict"]:
             confidence *= 0.75
 
-        if getattr(self.semantic_matcher, "using_voyage", False) and max_sim < self.config.semantic_relevance_floor:
+        using_voyage = bool(getattr(self.semantic_matcher, "using_voyage", False))
+        if using_voyage and max_sim < self.config.semantic_relevance_floor:
             confidence *= max(0.0, max_sim / self.config.semantic_relevance_floor)
 
         return {
@@ -164,9 +169,21 @@ class IntentClassifierPipeline:
             "sem_probs": p_sem,
             "max_similarity": max_sim,
             "known_ngram_ratio": known_ratio,
+            "query_vector": q_vec if using_voyage else None,
+            "query_vector_model": (
+                getattr(self.semantic_matcher, "voyage_model", self.config.voyage_model)
+                if (using_voyage and q_vec is not None)
+                else None
+            ),
         }
 
-    def classify(self, query: str, context: Any = None) -> dict[str, Any]:
+    def classify(
+        self,
+        query: str,
+        context: Any = None,
+        *,
+        include_query_vector: bool = False,
+    ) -> dict[str, Any]:
         """Run the full 5-stage cascading intent classifier on one query."""
         labels = self.labels
         ctx = resolve_context(query, context=context)
@@ -184,8 +201,20 @@ class IntentClassifierPipeline:
                 "scores": None,
             }
 
-        # Stage 2: Rule-based high-precision short-circuit
+        # Stage 2: Rule-based high-precision short-circuit (and out-of-domain guard)
         rule_res = rule_based_detect(ctx, labels=labels)
+        if rule_res.get("is_out_of_domain"):
+            return {
+                "intent": None,
+                "canonical_intent": None,
+                "confidence": 0.0,
+                "stage": "clarification_needed",
+                "message": build_prompt_guidance(ctx["language"]),
+                "language": ctx["language"],
+                "fallback_used": False,
+                "model_version": self.config.model_version,
+                "scores": None,
+            }
         if rule_res["matched"] and rule_res["confidence"] > self.config.confidence_threshold:
             if isinstance(context, ConversationContext):
                 context.add_turn(ctx["raw_query"], rule_res["intent"])
@@ -207,6 +236,12 @@ class IntentClassifierPipeline:
             lbl: round(float(prob), 4)
             for lbl, prob in zip(labels, fusion_res["fused_probs"])
         }
+        vector_extras: dict[str, Any] = {}
+        if include_query_vector and fusion_res.get("query_vector") is not None:
+            vector_extras = {
+                "_query_vector": fusion_res["query_vector"],
+                "_query_vector_model": fusion_res.get("query_vector_model"),
+            }
 
         # Stage 4: Confidence gate (>= threshold)
         if fusion_res["confidence"] >= self.config.confidence_threshold:
@@ -222,6 +257,7 @@ class IntentClassifierPipeline:
                 "fallback_used": False,
                 "model_version": self.config.model_version,
                 "scores": score_map,
+                **vector_extras,
             }
 
         # Guard gibberish/non-text before calling LLM
@@ -253,6 +289,7 @@ class IntentClassifierPipeline:
                 "fallback_used": True,
                 "model_version": self.config.model_version,
                 "scores": score_map,
+                **vector_extras,
             }
 
         llm_error = llm_res.get("error")

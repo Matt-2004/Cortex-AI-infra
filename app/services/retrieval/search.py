@@ -10,7 +10,15 @@ RETURNS
   hybrid_search(org, q, emb, k)          hits list (backwards-compatible wrapper)
 """
 
+from __future__ import annotations
+
 import asyncio
+from typing import TYPE_CHECKING
+
+from llama_index.core.schema import TextNode
+
+if TYPE_CHECKING:
+    from app.services.website_ingestion_service import WebsiteIngestionService
 
 from app.core.config import MIN_DENSE_SCORE, VERY_LOW_CONFIDENCE_SCORE
 from app.repositories import chunks
@@ -51,23 +59,45 @@ def compute_confidence(dense: list, sparse: list) -> float:
 async def search_with_confidence(
     organization_id: str,
     question: str,
-    embedding: list,
+    embedding: list | None,
     k: int = 4,
     candidates: int = 20,
     rrf_k: int = 60,
+    *,
+    websites: WebsiteIngestionService | None = None,
 ) -> tuple[list, float]:
-    dense, sparse = await asyncio.gather(
-        chunks.dense_search(organization_id, embedding, candidates),
-        chunks.sparse_search(organization_id, question, candidates),
-    )
+    dense, sparse = [], []
+    if embedding is not None:
+        dense, sparse = await asyncio.gather(
+            chunks.dense_search(organization_id, embedding, candidates),
+            chunks.sparse_search(organization_id, question, candidates),
+        )
+    website_sparse = []
+    if websites is not None:
+        rows = await websites.search_organization(organization_id, question, candidates)
+        for row in rows:
+            node = TextNode(
+                id_=f"website:{row['chunk_id']}", text=row["content"],
+                metadata={key: row[key] for key in ("website_id", "document_id", "title", "source_url")},
+            )
+            if row["dense"] is not None:
+                dense.append((node, row["dense"]))
+            if row["sparse"] is not None:
+                website_sparse.append((node, row["sparse"]))
+        dense.sort(key=lambda pair: pair[1], reverse=True)
+        website_sparse.sort(key=lambda pair: pair[1], reverse=True)
+
     dense, sparse = without_code(dense), without_code(sparse)
-    confidence = compute_confidence(dense, sparse)
+    website_sparse = without_code(website_sparse)
+    confidence = max(compute_confidence(dense, sparse), compute_confidence(dense, website_sparse))
 
     if confidence < MIN_DENSE_SCORE:
         return [], confidence
 
     fused = {}
-    for name, pairs in (("dense", dense), ("sparse", sparse)):
+    # Keyword scores come from different indexes (BM25 or Postgres text ranks).
+    # Fuse their within-index ranks alongside the shared cosine ranking.
+    for name, pairs in (("dense", dense), ("sparse", sparse), ("sparse", website_sparse)):
         for rank, (node, score) in enumerate(pairs):
             hit = fused.setdefault(
                 node.node_id,

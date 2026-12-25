@@ -1,6 +1,17 @@
 .venv/
+**/.venv/
 __pycache__/
+**/__pycache__/
 .pytest_cache/
+**/.pytest_cache/
 .ipynb_checkpoints/
+**/.ipynb_checkpoints/
+.virtual_documents/
+**/.virtual_documents/
 .env
 chroma_db/
+web_crawl/.rec_cache/
+web_crawl/output*.json
+web_crawl/recommendations.json
+.cortex_search_urls.json
+results.json

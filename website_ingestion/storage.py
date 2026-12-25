@@ -34,6 +34,9 @@ class BaseIngestionStore(ABC):
     def upsert_website(self, website: WebsiteRecord) -> None: ...
 
     @abstractmethod
+    def list_tenant_websites(self, tenant_id: str) -> list[dict[str, str]]: ...
+
+    @abstractmethod
     def get_website(self, website_id: str, *, tenant_id: str | None = None) -> WebsiteRecord | None: ...
 
     @abstractmethod
@@ -73,10 +76,13 @@ class BaseIngestionStore(ABC):
     def list_chunks(self, website_id: str, *, tenant_id: str | None = None) -> list[DocumentChunkRecord]: ...
 
     @abstractmethod
+    def tenant_chunk_overview(self, tenant_id: str, limit: int) -> list[dict[str, str]]: ...
+
+    @abstractmethod
     def search_chunks(
         self,
         *,
-        website_id: str,
+        website_id: str | None,
         tenant_id: str | None = None,
         query_text: str,
         query_vector: np.ndarray | None = None,
@@ -103,6 +109,13 @@ class InMemoryIngestionStore(BaseIngestionStore):
     def upsert_website(self, website: WebsiteRecord) -> None:
         with self._lock:
             self._websites[website.website_id] = website.model_copy(deep=True)
+
+    def list_tenant_websites(self, tenant_id: str) -> list[dict[str, str]]:
+        with self._lock:
+            sites = sorted((s for s in self._websites.values() if s.tenant_id == tenant_id),
+                           key=lambda s: s.website_id)
+            return [{"website_id": s.website_id, "root_url": s.root_url, "status": s.status.value}
+                    for s in sites]
 
     def get_website(self, website_id: str, *, tenant_id: str | None = None) -> WebsiteRecord | None:
         with self._lock:
@@ -225,16 +238,34 @@ class InMemoryIngestionStore(BaseIngestionStore):
                 chunks = [c for c in chunks if c.tenant_id == tenant_id]
             return [c.model_copy(deep=True) for c in chunks]
 
+    def tenant_chunk_overview(self, tenant_id: str, limit: int) -> list[dict[str, str]]:
+        subjects = {}
+        with self._lock:
+            for bucket in self._chunks.values():
+                for chunk in bucket.values():
+                    if chunk.tenant_id == tenant_id:
+                        subjects.setdefault(chunk.document_id, {"title": chunk.title, "text": chunk.content})
+                        if len(subjects) >= limit:
+                            return list(subjects.values())
+        return list(subjects.values())
+
     def search_chunks(
         self,
         *,
-        website_id: str,
+        website_id: str | None,
         tenant_id: str | None = None,
         query_text: str,
         query_vector: np.ndarray | None = None,
         top_k: int = 6,
     ) -> list[dict[str, Any]]:
-        chunks = self.list_chunks(website_id, tenant_id=tenant_id)
+        if website_id is None:
+            if not tenant_id:
+                raise ValueError("An organization is required for cross-website search")
+            with self._lock:
+                chunks = [chunk for bucket in self._chunks.values()
+                          for chunk in bucket.values() if chunk.tenant_id == tenant_id]
+        else:
+            chunks = self.list_chunks(website_id, tenant_id=tenant_id)
         if not chunks:
             return []
 
@@ -330,19 +361,19 @@ class PostgresIngestionStore(BaseIngestionStore):
         self.embedding_dim = int(embedding_dim)
 
     def _connect(self):
-        import psycopg
-        from pgvector.psycopg import register_vector
+        from web_crawl.recommendation.storage.pg_driver import connect_pg
 
-        conn = psycopg.connect(self.dsn)
-        register_vector(conn)
-        return conn
+        return connect_pg(self.dsn)
 
     def run_migrations(self) -> None:
+        from web_crawl.recommendation.storage.pg_driver import split_sql_statements
+
         sql = MIGRATION_PATH.read_text(encoding="utf-8")
         if self.embedding_dim != 512:
             sql = sql.replace("vector(512)", f"vector({self.embedding_dim})")
         with self._connect() as conn, conn.cursor() as cur:
-            cur.execute(sql)
+            for stmt in split_sql_statements(sql):
+                cur.execute(stmt)
             conn.commit()
 
     def upsert_website(self, website: WebsiteRecord) -> None:
@@ -353,7 +384,7 @@ class PostgresIngestionStore(BaseIngestionStore):
                     website_id, tenant_id, root_url, canonical_root_url, domain, language,
                     status, index_version, entity_index_version, document_index_version,
                     latest_job_id, statistics, capabilities, warnings, errors, created_at, updated_at
-                ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,%s::jsonb,%s::jsonb,%s,%s)
+                ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,%s::jsonb,%s::jsonb,%s::timestamptz,%s::timestamptz)
                 ON CONFLICT (website_id) DO UPDATE SET
                     language = EXCLUDED.language,
                     status = EXCLUDED.status,
@@ -388,6 +419,19 @@ class PostgresIngestionStore(BaseIngestionStore):
                 ),
             )
             conn.commit()
+
+    def list_tenant_websites(self, tenant_id: str) -> list[dict[str, str]]:
+        with self._connect() as conn, conn.cursor() as cur:
+            # Document-only installations may predate the optional website tables.
+            cur.execute("SELECT to_regclass('ing_websites')")
+            if cur.fetchone()[0] is None:
+                return []
+            cur.execute("""
+                SELECT website_id, root_url, status FROM ing_websites
+                WHERE tenant_id = %s ORDER BY website_id
+                """, (tenant_id,))
+            return [{"website_id": site, "root_url": url, "status": status}
+                    for site, url, status in cur.fetchall()]
 
     def get_website(self, website_id: str, *, tenant_id: str | None = None) -> WebsiteRecord | None:
         with self._connect() as conn, conn.cursor() as cur:
@@ -443,7 +487,7 @@ class PostgresIngestionStore(BaseIngestionStore):
                 INSERT INTO ing_jobs (
                     job_id, website_id, tenant_id, url, status, is_refresh,
                     options, statistics, warnings, errors, created_at, started_at, completed_at, updated_at
-                ) VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,%s::jsonb,%s::jsonb,%s,%s,%s,%s)
+                ) VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,%s::jsonb,%s::jsonb,%s::timestamptz,%s::timestamptz,%s::timestamptz,%s::timestamptz)
                 ON CONFLICT (job_id) DO UPDATE SET
                     status = EXCLUDED.status,
                     statistics = EXCLUDED.statistics,
@@ -612,7 +656,7 @@ class PostgresIngestionStore(BaseIngestionStore):
             return 0
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(
-                "DELETE FROM ing_pages WHERE website_id = %s AND canonical_url = ANY(%s)",
+                "DELETE FROM ing_pages WHERE website_id = %s AND canonical_url = ANY(%s::text[])",
                 (website_id, canonical_urls),
             )
             removed = cur.rowcount or 0
@@ -633,7 +677,7 @@ class PostgresIngestionStore(BaseIngestionStore):
             pruned_docs = 0
             if prune_urls:
                 cur.execute(
-                    "DELETE FROM ing_documents WHERE website_id = %s AND canonical_url = ANY(%s)",
+                    "DELETE FROM ing_documents WHERE website_id = %s AND canonical_url = ANY(%s::text[])",
                     (website_id, prune_urls),
                 )
                 pruned_docs = cur.rowcount or 0
@@ -645,7 +689,7 @@ class PostgresIngestionStore(BaseIngestionStore):
                         document_id, website_id, tenant_id, document_type, title, source_url,
                         canonical_url, language, effective_date, content_hash, raw_text, sections,
                         chunk_count, last_updated
-                    ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s)
+                    ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s::timestamptz)
                     ON CONFLICT (document_id) DO UPDATE SET
                         document_type = EXCLUDED.document_type,
                         title = EXCLUDED.title,
@@ -676,15 +720,17 @@ class PostgresIngestionStore(BaseIngestionStore):
                 )
                 cur.execute("DELETE FROM ing_document_chunks WHERE document_id = %s", (doc.document_id,))
 
+            from web_crawl.recommendation.storage.pg_driver import format_pgvector
+
             for ch in chunks:
-                vec = embeddings.get(ch.chunk_id)
+                vec = format_pgvector(embeddings.get(ch.chunk_id))
                 cur.execute(
                     """
                     INSERT INTO ing_document_chunks (
                         chunk_id, document_id, website_id, tenant_id, document_type, title,
                         section, heading_path, chunk_index, content, token_count, source_url,
                         content_hash, embedding, embedding_model_version, metadata
-                    ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)
+                    ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s::vector,%s,%s::jsonb)
                     """,
                     (
                         ch.chunk_id,
@@ -808,23 +854,48 @@ class PostgresIngestionStore(BaseIngestionStore):
                 for r in cur.fetchall()
             ]
 
+    def tenant_chunk_overview(self, tenant_id: str, limit: int) -> list[dict[str, str]]:
+        with self._connect() as conn, conn.cursor() as cur:
+            # Older document-only installations may have no website index yet.
+            cur.execute("SELECT to_regclass('ing_document_chunks')")
+            if cur.fetchone()[0] is None:
+                return []
+            cur.execute("""
+                SELECT DISTINCT ON (document_id) title, content
+                FROM ing_document_chunks WHERE tenant_id = %s
+                ORDER BY document_id, chunk_index LIMIT %s
+                """, (tenant_id, limit))
+            return [{"title": title, "text": content} for title, content in cur.fetchall()]
+
     def search_chunks(
         self,
         *,
-        website_id: str,
+        website_id: str | None,
         tenant_id: str | None = None,
         query_text: str,
         query_vector: np.ndarray | None = None,
         top_k: int = 6,
     ) -> list[dict[str, Any]]:
-        where = "website_id = %s" + (" AND tenant_id = %s" if tenant_id is not None else "")
-        base_params: list[Any] = [website_id] + ([tenant_id] if tenant_id is not None else [])
+        if website_id is None:
+            if not tenant_id:
+                raise ValueError("An organization is required for cross-website search")
+            where = "tenant_id = %s"
+            base_params = [tenant_id]
+        else:
+            where = "website_id = %s"
+            base_params = [website_id]
+            if tenant_id is not None:
+                where += " AND tenant_id = %s"
+                base_params.append(tenant_id)
 
         dense_rows: list[tuple[Any, ...]] = []
         sparse_rows: list[tuple[Any, ...]] = []
 
+        from web_crawl.recommendation.storage.pg_driver import format_pgvector
+
         with self._connect() as conn, conn.cursor() as cur:
             if query_vector is not None:
+                q_vec_lit = format_pgvector(query_vector)
                 cur.execute(
                     f"""
                     SELECT chunk_id, document_id, website_id, document_type, title, section,
@@ -834,7 +905,7 @@ class PostgresIngestionStore(BaseIngestionStore):
                     ORDER BY embedding <=> %s::vector
                     LIMIT 25
                     """,
-                    [query_vector, *base_params, query_vector],
+                    [q_vec_lit, *base_params, q_vec_lit],
                 )
                 dense_rows = cur.fetchall()
 

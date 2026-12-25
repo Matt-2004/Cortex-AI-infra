@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,6 +13,15 @@ import pytest
 from web_crawl.config import CrawlerSettings, PipelineConfig
 from web_crawl.crawler import WebCrawlerPipeline
 from web_crawl.response_validator import CrawlStatus
+
+_HAS_CRAWL4AI_BROWSER = (
+    importlib.util.find_spec("crawl4ai") is not None
+    and importlib.util.find_spec("playwright") is not None
+)
+pytestmark = pytest.mark.skipif(
+    not _HAS_CRAWL4AI_BROWSER,
+    reason="Crawl4AI/Playwright browser integration tests require crawl4ai + playwright installed",
+)
 
 
 STATIC_HTML = """<!doctype html>

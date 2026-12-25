@@ -21,8 +21,8 @@ def _make_fast_config(tmp_path: Path) -> RecommendationConfig:
 
 
 def test_real_fitlab_processed_json_ingestion_and_incremental_dedup(tmp_path: Path) -> None:
-    fitlab_path = Path(__file__).resolve().parents[2] / "output_courses_processed.json"
-    assert fitlab_path.exists(), "Expected output_courses_processed.json from Crawl4AI verification"
+    fitlab_path = Path(__file__).resolve().parents[2] / "fixtures" / "fitlab_courses_processed.json"
+    assert fitlab_path.exists(), "Expected fitlab_courses_processed.json test fixture"
     payload = json.loads(fitlab_path.read_text(encoding="utf-8"))
 
     pipeline = RecommendationPipeline(config=_make_fast_config(tmp_path))
