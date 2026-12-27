@@ -168,7 +168,7 @@ def test_retrieval_and_rag_and_recommendation_metrics() -> None:
 # ── 2. Dataset Schema & Leakage Validation Tests ────────────────────────────
 
 def test_all_starter_datasets_validate_cleanly_without_training_leakage() -> None:
-    ds_root = Path("/Users/gg/Desktop/RAG/evaluation/datasets")
+    ds_root = Path(__file__).resolve().parents[3] / "evaluation" / "datasets"
     paths = sorted(ds_root.glob("*/*.json"))
     assert len(paths) >= 7
     for p in paths:

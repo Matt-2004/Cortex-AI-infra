@@ -395,7 +395,7 @@ def test_rate_limiter_and_github_actions_workflow() -> None:
     bucket = limiter.classify_route("POST", "/api/v1/ai/process/stream")
     assert bucket == ("ai", 45)
 
-    wf_path = Path("/Users/gg/Desktop/RAG/.github/workflows/deploy-ec2.yml")
+    wf_path = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "deploy-ec2.yml"
     assert wf_path.is_file()
     parsed = yaml.safe_load(wf_path.read_text(encoding="utf-8"))
     assert "jobs" in parsed
