@@ -18,7 +18,15 @@ FLOW
   4. stream the answer from retrieved passages + conversation context, and save the turn in memory
 """
 
+from __future__ import annotations
+
 import json
+from typing import TYPE_CHECKING
+
+from app.core import config
+
+if TYPE_CHECKING:
+    from app.services.website_ingestion_service import WebsiteIngestionService
 
 from app.core.clients import GROQ_EXTRA, embed_model, groq_client
 from app.core.config import (
@@ -35,7 +43,7 @@ from app.services.chat.prompts import (
     language_instruction,
 )
 from app.services.documents import knowledge_base
-from app.services.retrieval.query import is_about_assistant, rewrite_query
+from app.services.retrieval.query import ABOUT_PATTERN, is_about_assistant, rewrite_query
 from app.services.retrieval.search import search_with_confidence
 
 
@@ -80,6 +88,7 @@ def source_info(n: int, hit: dict) -> dict:
         "dense": hit["dense"],
         "sparse": hit["sparse"],
         "text": node.get_content(),
+        **{key: node.metadata[key] for key in ("website_id", "source_url") if key in node.metadata},
     }
 
 
@@ -113,10 +122,15 @@ async def answer_stream(
     top_k: int = 4,
     history: list | None = None,
     session_id: str | None = None,
+    *,
+    websites: WebsiteIngestionService | None = None,
+    query_vector: list[float] | None = None,
 ):
     history = history or []
     try:
-        docs = await knowledge_base.overview(organization_id)
+        uploads = await knowledge_base.overview(organization_id) if config.PG_DSN else []
+        web_docs = await websites.organization_overview(organization_id) if websites else []
+        docs = uploads + web_docs
         if not docs:
             yield sse("sources", [])
             yield sse("token", {"text": empty_kb_answer(question)})
@@ -127,14 +141,26 @@ async def answer_stream(
             organization_id, session_id=session_id, fallback_history=history, limit=6
         )
 
-        embedding = await embed_model.aget_query_embedding(question)
+        async def search(query: str, document_vector: list | None):
+            return await search_with_confidence(
+                organization_id, query, document_vector, k=top_k,
+                websites=websites if web_docs else None,
+            )
+
+        if uploads:
+            if query_vector is not None and len(query_vector) == config.EMBED_DIM:
+                embedding = list(query_vector)
+            else:
+                embedding = await embed_model.aget_query_embedding(question)
+        else:
+            embedding = None
         hits = []
         rewritten_question = None
 
-        if not await is_about_assistant(question, embedding):
-            hits, confidence = await search_with_confidence(
-                organization_id, question, embedding, k=top_k
-            )
+        about = (await is_about_assistant(question, embedding) if embedding is not None
+                 else bool(ABOUT_PATTERN.search(question)))
+        if not about:
+            hits, confidence = await search(question, embedding)
             log.info("initial retrieval confidence=%.3f", confidence)
 
             # Very low confidence: skip query rewrite and return irrelevant response immediately.
@@ -159,10 +185,9 @@ async def answer_stream(
                 )
                 if candidate and candidate.strip() != question.strip():
                     rewritten_question = candidate.strip()
-                    rewritten_embedding = await embed_model.aget_query_embedding(rewritten_question)
-                    new_hits, new_confidence = await search_with_confidence(
-                        organization_id, rewritten_question, rewritten_embedding, k=top_k
-                    )
+                    rewritten_embedding = (await embed_model.aget_query_embedding(rewritten_question)
+                                           if uploads else None)
+                    new_hits, new_confidence = await search(rewritten_question, rewritten_embedding)
                     log.info(
                         "post-rewrite retrieval confidence=%.3f (was %.3f)",
                         new_confidence,

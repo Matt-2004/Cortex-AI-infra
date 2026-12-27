@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from typing import Any
 
@@ -35,6 +36,22 @@ from web_crawl.recommendation.schemas.response import (
 from web_crawl.recommendation.storage.repository import BaseRecommendationRepository, build_repository
 
 logger = logging.getLogger("recommendation.pipeline")
+
+_OPEN_ENDED_BROWSE_RE = re.compile(
+    r"(\b(surprise me|recommend something|suggest something|anything good|pick (one|something) for me|"
+    r"choose (one|something) for me|what do you (have|offer|sell)|show (me )?(all|everything|options|catalog)|"
+    r"help me (pick|choose|decide))\b|"
+    r"(เลือกไม่ถูก|เลือกให้หน่อย|อะไรก็ได้|มีอะไรบ้าง)|"
+    r"(随便挑|帮我挑|有什么推荐)|"
+    r"(ဘာရွေးရမှန်းမသိ|တစ်ခုခုရွေးပေး))",
+    re.IGNORECASE,
+)
+
+
+def _is_open_ended_browse_query(parsed_query: StructuredQuery) -> bool:
+    if parsed_query.hard_filters or parsed_query.entity_type:
+        return True
+    return bool(_OPEN_ENDED_BROWSE_RE.search(parsed_query.raw_query or ""))
 
 
 def _extract_price_dict(entity: UniversalEntity) -> dict[str, Any] | None:
@@ -291,6 +308,7 @@ class RecommendationPipeline:
         top_k: int | None = None,
         retrieval_mode: str = "hybrid_rerank",
         structured_query_override: StructuredQuery | None = None,
+        query_vector: np.ndarray | None = None,
     ) -> RecommendationResponse:
         """Execute query understanding, strict filtering, hybrid retrieval, reranking, and response generation.
 
@@ -311,7 +329,16 @@ class RecommendationPipeline:
             )
 
         # 1. Strict tenant/website + entity_type + metadata filtering (NEVER silently relaxed)
-        all_website_entities = self.repository.list_entities(website_id=parsed_query.website_id)
+        # Fetch entities + vectors in a single DB round-trip when catalog fits in memory
+        preloaded_vectors: dict[str, np.ndarray] | None = None
+        combined = self.repository.list_entities_with_vectors(
+            website_id=parsed_query.website_id,
+            model_version=self.embedding_service.model_version,
+        )
+        if combined is not None:
+            all_website_entities, preloaded_vectors = combined
+        else:
+            all_website_entities = self.repository.list_entities(website_id=parsed_query.website_id)
         filtered_entities = apply_hard_filters(all_website_entities, parsed_query)
         entity_by_id = {e.id: e for e in filtered_entities}
 
@@ -355,6 +382,8 @@ class RecommendationPipeline:
                 allowed_ids=allowed_ids,
                 website_id=parsed_query.website_id,
                 top_k=ret_cfg.dense_top_k,
+                query_vector=query_vector,
+                preloaded_vectors=preloaded_vectors,
             )
 
         if retrieval_mode in ("sparse_only", "hybrid_rrf", "hybrid_rerank"):
@@ -363,6 +392,34 @@ class RecommendationPipeline:
                 candidates=filtered_entities,
                 website_id=parsed_query.website_id,
                 top_k=ret_cfg.sparse_top_k,
+            )
+
+        # Relevance gate: never return unrelated catalog items when neither keyword nor semantic similarity matches
+        best_dense = max((score for _, score in dense_hits), default=0.0)
+        using_semantic_encoder = self.embedding_service.model_name != "deterministic-multilingual-hash"
+        if (
+            using_semantic_encoder
+            and retrieval_mode in ("dense_only", "hybrid_rrf", "hybrid_rerank")
+            and not sparse_hits
+            and not _is_open_ended_browse_query(parsed_query)
+            and best_dense < ret_cfg.min_dense_score
+        ):
+            latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            return RecommendationResponse(
+                query=query_text,
+                website_id=parsed_query.website_id,
+                parsed_query=parsed_query.model_dump(mode="json"),
+                recommendations=[],
+                total_candidates_considered=len(all_website_entities),
+                total_after_hard_filters=len(filtered_entities),
+                constraints_relaxed=False,
+                suggested_relaxations=[],
+                message="I couldn't find any relevant items in this website's catalog matching your request.",
+                retrieval_method=retrieval_mode,
+                embedding_model_version=self.embedding_service.model_version,
+                reranker_model=self.reranker.model_label if retrieval_mode == "hybrid_rerank" else None,
+                latency_ms=latency_ms,
+                warnings=warnings,
             )
 
         # 3. Fusion

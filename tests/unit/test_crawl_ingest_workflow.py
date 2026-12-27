@@ -8,8 +8,6 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from app.core import config
-from app.services.documents import local_storage
 from tests.conftest import FakeRedisClient, build_test_app
 from web_crawl import HttpFallbackCrawler
 
@@ -60,23 +58,6 @@ async def test_no_playwright_url_crawl_embed_and_retrieve_end_to_end(
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
 
     monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
-    monkeypatch.setattr(config, "LOCAL_STORAGE_ENABLED", True)
-    captured_policy_docs: list[dict] = []
-
-    async def fake_upload_and_index(**kwargs):
-        captured_policy_docs.append(kwargs)
-        return {
-            "document_id": kwargs["document_id"],
-            "organization_id": kwargs["organization_id"],
-            "title": kwargs["file_name"],
-            "file_name": kwargs["file_name"],
-            "content_type": kwargs["uploaded_content_type"],
-            "size_bytes": len(kwargs["data"]),
-            "chunks": 2,
-            "storage": "local_pgvector",
-        }
-
-    monkeypatch.setattr(local_storage, "upload_and_index", fake_upload_and_index)
 
     def _mock_site(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/robots.txt":
@@ -114,7 +95,7 @@ async def test_no_playwright_url_crawl_embed_and_retrieve_end_to_end(
         assert ready.json()["components"]["web_crawler"]["status"] == "ok"
         assert ready.json()["components"]["web_crawler"]["details"]["engine"] == "httpx"
 
-        # 1. Pass URL -> Crawl (no Playwright) -> Embed -> Store products + local policy chunks
+        # 1. Pass URL -> Crawl (no Playwright) -> Embed -> Store products
         ingest_resp = await client.post(
             "/api/v1/crawl/ingest",
             json={
@@ -130,10 +111,7 @@ async def test_no_playwright_url_crawl_embed_and_retrieve_end_to_end(
         ingest_body = ingest_resp.json()
         assert ingest_body["success"] is True
         assert ingest_body["products_indexed"]["entities_ingested"] == 2
-        assert ingest_body["policy_indexed"]["indexed"] is True
-        assert ingest_body["policy_indexed"]["chunks"] == 2
-        assert len(captured_policy_docs) == 1
-        assert b"30 calendar days" in captured_policy_docs[0]["data"]
+        assert ingest_body["policy_indexed"]["indexed"] is False
 
         # 2. Query recommendation -> Intent -> retrieves embedded TrailMax Running Shoes under $150!
         rec_resp = await client.post(

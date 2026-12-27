@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 
-from app.dependencies import get_tenant_id, get_website_ingestion_service
+from app.dependencies import get_tenant_id, get_website_ingestion_service, resolve_organization
 from app.schemas.websites import (
     WebsiteIngestAcceptedResponse,
     WebsiteIngestRequest,
@@ -21,12 +21,12 @@ router = APIRouter(prefix="/websites", tags=["websites"])
 @router.post("/ingest", status_code=202, response_model=WebsiteIngestAcceptedResponse)
 async def ingest_website(
     body: WebsiteIngestRequest,
-    tenant_id: str = Depends(get_tenant_id),
+    request: Request,
     service: WebsiteIngestionService = Depends(get_website_ingestion_service),
 ) -> WebsiteIngestAcceptedResponse:
     res = await service.submit_ingest(
         body.url,
-        tenant_id=tenant_id,
+        tenant_id=resolve_organization(request, str(body.organization_id) if body.organization_id else None),
         explicit_website_id=body.website_id,
         options=body.options,
     )

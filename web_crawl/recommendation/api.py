@@ -116,9 +116,9 @@ def create_recommendation_router(
     @router.post("/evaluate")
     async def evaluate_pipeline() -> dict[str, Any]:
         from pathlib import Path
-        from recommendation.evaluation.benchmark import run_benchmark
+        from web_crawl.recommendation.evaluation.benchmark import run_benchmark
 
-        fitlab_path = Path("output_courses_processed.json")
+        fitlab_path = Path("tests/fixtures/fitlab_courses_processed.json")
         return await run_benchmark(
             config=pipeline.config,
             fitlab_json_path=fitlab_path if fitlab_path.exists() else None,

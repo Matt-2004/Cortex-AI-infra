@@ -73,6 +73,7 @@ class SlidingWindowRateLimiter:
         # Tier 2: AI / LLM / embedding / retrieval endpoints
         if m == "POST" and path in (
             "/api/v1/ai/process",
+            "/api/v1/ai/process/stream",
             "/api/v1/intent/classify",
             "/api/v1/recommendations/query",
             "/policy/stream",

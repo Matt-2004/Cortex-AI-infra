@@ -1,0 +1,16 @@
+{
+  "name": "crawling_multidomain_fixtures_v1",
+  "component": "crawling",
+  "version": "1.0.0",
+  "description": "Deterministic multi-domain website snapshots covering e-commerce, education, fitness, hospitality, local services, policy-heavy, JS-rendered (Next.js), and multi-entity unseen domains.",
+  "cases": [
+    {"id": "crawl_ecommerce", "component": "crawling", "input": {"fixture_name": "gearpeak_ecommerce"}, "expected": {}, "metadata": {"difficulty": "medium", "source": "fixture", "dataset_version": "1.0.0", "category": "ecommerce"}},
+    {"id": "crawl_education", "component": "crawling", "input": {"fixture_name": "skillcraft_courses"}, "expected": {}, "metadata": {"difficulty": "medium", "source": "fixture", "dataset_version": "1.0.0", "category": "education"}},
+    {"id": "crawl_fitness", "component": "crawling", "input": {"fixture_name": "ironpulse_fitness"}, "expected": {}, "metadata": {"difficulty": "medium", "source": "fixture", "dataset_version": "1.0.0", "category": "fitness"}},
+    {"id": "crawl_hospitality", "component": "crawling", "input": {"fixture_name": "azurebay_hotel"}, "expected": {}, "metadata": {"difficulty": "medium", "source": "fixture", "dataset_version": "1.0.0", "category": "hospitality"}},
+    {"id": "crawl_services", "component": "crawling", "input": {"fixture_name": "brightclean_services"}, "expected": {}, "metadata": {"difficulty": "medium", "source": "fixture", "dataset_version": "1.0.0", "category": "services"}},
+    {"id": "crawl_policy_heavy", "component": "crawling", "input": {"fixture_name": "trustvault_policy_heavy"}, "expected": {}, "metadata": {"difficulty": "medium", "source": "fixture", "dataset_version": "1.0.0", "category": "policy_heavy"}},
+    {"id": "crawl_js_rendered", "component": "crawling", "input": {"fixture_name": "nextcraft_js_rendered"}, "expected": {}, "metadata": {"difficulty": "hard", "source": "fixture", "dataset_version": "1.0.0", "category": "js_rendered"}},
+    {"id": "crawl_multi_entity", "component": "crawling", "input": {"fixture_name": "workhive_multi_entity"}, "expected": {}, "metadata": {"difficulty": "hard", "source": "fixture", "dataset_version": "1.0.0", "category": "multi_entity_unseen"}}
+  ]
+}

@@ -3,13 +3,11 @@ fastapi>=0.115.0,<1.0.0
 uvicorn[standard]>=0.30.0,<1.0.0
 python-multipart>=0.0.9,<1.0.0
 pydantic>=2.10.0,<3.0.0
-pydantic-settings>=2.6.0,<3.0.0
 python-dotenv>=1.0.1,<2.0.0
 
 # ── LLM + Embeddings + Chunking ─────────────────────────────
 groq>=1.0.0,<2.0.0
 llama-index-core>=0.14.0,<1.0.0
-llama-index-embeddings-voyageai>=0.8.0,<1.0.0
 voyageai>=0.3.7,<0.4.0
 langchain-text-splitters>=1.0.0,<2.0.0
 
@@ -19,7 +17,8 @@ python-docx>=1.1.0,<2.0.0
 
 # ── Vector store: PostgreSQL + pgvector ─────────────────────
 asyncpg>=0.30.0,<1.0.0
-psycopg[binary]>=3.2.0,<4.0.0
+# Pure-Python Postgres driver (zero C libpq/OpenSSL conflict with TensorFlow on Linux x86_64)
+pg8000>=1.31.2,<2.0.0
 pgvector>=0.3.0,<1.0.0
 
 # ── AWS: ingestion jobs (SQS) and uploaded files (S3) ───────

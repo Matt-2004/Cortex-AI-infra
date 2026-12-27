@@ -123,6 +123,41 @@ _SOFT_CUES = {
     ),
 }
 
+# Explicit business/commerce/policy terms that must NEVER be treated as out-of-domain coding/general requests
+_IN_DOMAIN_BUSINESS_GUARD_RE = re.compile(
+    r"(\b(recommend|recommendation|suggest|course|courses|class|classes|bootcamp|book|books|tutorial|"
+    r"monitor|laptop|keyboard|headphones|product|products|shop|store|buy|purchase|price|pricing|budget|"
+    r"policy|refund|return|warranty|shipping|delivery|order|parcel|cart|checkout|subscription|membership|"
+    r"promo code|discount code|coupon code|voucher code|qr code|dress code|pin code|zip code|postal code|access code)\b|"
+    r"(แนะนำ|คอร์ส|หนังสือ|สินค้า|นโยบาย|คืนเงิน|ออเดอร์|รหัสส่วนลด)|"
+    r"(推荐|课程|书|商品|政策|退款|订单|优惠码|折扣码)|"
+    r"(ညွှန်း|အကြံပေး|သင်တန်း|စာအုပ်|မူဝါဒ|အော်ဒါ))",
+    re.IGNORECASE,
+)
+
+# Clearly out-of-domain code-generation, debugging, math homework, or creative-writing requests
+_OUT_OF_DOMAIN_REQUEST_RE = re.compile(
+    r"(\b(give me|write( me)?|generate|create|show me|make( me)?|build( me)?|fix|debug|refactor|implement|code)\b"
+    r".{0,40}\b(code|script|snippet|function|algorithm|program|regex|sql query|html|css|python|javascript|typescript|java|c\+\+|c#|golang|rust|php|ruby|swift|kotlin|bash)\b|"
+    r"\b(python|javascript|typescript|java|c\+\+|c#|golang|rust|sql|html|css|bash|react|node\.?js)\s+"
+    r"(code|script|snippet|function|program|example|error|bug|syntax|loop|class)\b|"
+    r"\b(write (me )?a (poem|essay|story|song|haiku)|tell (me )?a joke|solve (this |the )?(math |algebra )?(equation|problem))\b|"
+    r"(เขียนโค้ด|ขอโค้ด|แก้โค้ด|ช่วยเขียนโปรแกรม)|"
+    r"(写(一段|个|一下)?.*代码|给我.*代码|帮我写.*(程序|脚本|函数)|代码怎么写|调试代码)|"
+    r"(ကုဒ်.*ရေးပေး|ပရိုဂရမ်.*ရေးပေး))",
+    re.IGNORECASE,
+)
+
+
+def is_out_of_domain_request(text: str) -> bool:
+    """Detect clearly out-of-domain requests (e.g. code generation, poems, math) without blocking business queries."""
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return False
+    if _IN_DOMAIN_BUSINESS_GUARD_RE.search(cleaned):
+        return False
+    return bool(_OUT_OF_DOMAIN_REQUEST_RE.search(cleaned))
+
 
 def is_gibberish_or_non_text(text: str) -> bool:
     """Detect non-text symbols or keyboard-mash gibberish without false-positives across word boundaries."""
@@ -159,6 +194,16 @@ def rule_based_detect(ctx: dict[str, Any], labels: list[str] | None = None) -> d
     """Stage 2: High-precision multilingual rule detection with conflict & noise guards."""
     active_labels = list(labels or DEFAULT_LABELS)
     raw_q = ctx["raw_query"]
+    if is_out_of_domain_request(raw_q):
+        return {
+            "matched": False,
+            "intent": None,
+            "confidence": 0.0,
+            "conflict": False,
+            "is_invalid_or_greeting": True,
+            "is_out_of_domain": True,
+            "soft_scores": np.zeros(len(active_labels), dtype=np.float32),
+        }
     if is_gibberish_or_non_text(raw_q) or _BARE_GREETING_RE.match(raw_q):
         return {
             "matched": False,
@@ -166,6 +211,7 @@ def rule_based_detect(ctx: dict[str, Any], labels: list[str] | None = None) -> d
             "confidence": 0.0,
             "conflict": False,
             "is_invalid_or_greeting": True,
+            "is_out_of_domain": False,
             "soft_scores": np.zeros(len(active_labels), dtype=np.float32),
         }
 

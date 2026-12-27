@@ -1,0 +1,73 @@
+{
+  "name": "end_to_end_orchestration_starter_v1",
+  "component": "end_to_end",
+  "version": "1.0.0",
+  "description": "Synthetic end-to-end AIService orchestration cases covering policy RAG, recommendation with budget constraints, agentic placeholder, and out-of-domain rejection.",
+  "cases": [
+    {
+      "id": "e2e_001_policy",
+      "component": "end_to_end",
+      "input": {
+        "message": "What is your return policy?",
+        "website_id": "e2e_fitlab",
+        "with_organization_id": true,
+        "policy_facts": {"return": "Items may be returned within 30 days for a full refund [1]."},
+        "catalog": [
+          {"entity_type": "course", "name": "Beginner Strength Training", "description": "Muscle building course for beginners.", "category": "Strength", "price": {"amount": 49, "currency": "USD"}, "rating": 4.8},
+          {"entity_type": "course", "name": "Elite Barbell Mastery", "description": "Advanced strength course.", "category": "Strength", "price": {"amount": 199, "currency": "USD"}, "rating": 4.9}
+        ]
+      },
+      "expected": {
+        "canonical_intent": "policy",
+        "pipeline": "policy_rag_pipeline",
+        "status": "completed",
+        "required_terms": ["30 days", "refund"]
+      },
+      "metadata": {"difficulty": "easy", "source": "synthetic", "dataset_version": "1.0.0", "category": "policy"}
+    },
+    {
+      "id": "e2e_002_recommendation",
+      "component": "end_to_end",
+      "input": {
+        "message": "Can you recommend a beginner strength course under $100?",
+        "website_id": "e2e_fitlab"
+      },
+      "expected": {
+        "canonical_intent": "recommendation",
+        "pipeline": "recommendation_pipeline",
+        "status": "completed",
+        "required_terms": ["beginner strength training"],
+        "constraints": {"max_price": 100}
+      },
+      "metadata": {"difficulty": "easy", "source": "synthetic", "dataset_version": "1.0.0", "category": "recommendation"}
+    },
+    {
+      "id": "e2e_003_agentic_not_implemented",
+      "component": "end_to_end",
+      "input": {
+        "message": "Please cancel order #99102 right away",
+        "website_id": "e2e_fitlab"
+      },
+      "expected": {
+        "canonical_intent": "agentic",
+        "pipeline": "agentic_pipeline",
+        "status": "not_implemented"
+      },
+      "metadata": {"difficulty": "easy", "source": "synthetic", "dataset_version": "1.0.0", "category": "agentic"}
+    },
+    {
+      "id": "e2e_004_ood_code_rejected",
+      "component": "end_to_end",
+      "input": {
+        "message": "Give me Python code to scrape a website",
+        "website_id": "e2e_fitlab"
+      },
+      "expected": {
+        "canonical_intent": null,
+        "pipeline": "none",
+        "status": "clarification_needed"
+      },
+      "metadata": {"difficulty": "medium", "source": "synthetic", "dataset_version": "1.0.0", "category": "ood_guard"}
+    }
+  ]
+}

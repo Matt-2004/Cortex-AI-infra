@@ -1,7 +1,6 @@
 """Real Redis integration tests (executed when `redis` package + live Redis server are available).
 
-Run against local Docker Redis:
-  docker compose -f docker-compose.yaml -f docker-compose.local.yaml up -d redis
+Run against a Redis server:
   REDIS_TEST_URL=redis://127.0.0.1:6379/15 pytest tests/integration/test_redis_integration.py -v
 """
 

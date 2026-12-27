@@ -48,6 +48,7 @@ class RetrievalConfig:
     rrf_k: int = 60
     dense_weight: float = 0.55
     sparse_weight: float = 0.45
+    min_dense_score: float = field(default_factory=lambda: float(os.getenv("REC_MIN_DENSE_SCORE", "0.45")))
     default_top_k: int = 5
     max_top_k: int = 25
 

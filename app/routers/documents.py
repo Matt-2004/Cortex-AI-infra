@@ -15,9 +15,11 @@ the public.documents table. These routes inspect or directly re-index chunks for
 from pathlib import Path
 from uuid import UUID
 
-from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
 
 from app.core.config import MAX_UPLOAD_BYTES
+from app.dependencies import get_website_ingestion_service, resolve_organization
+from app.services.website_ingestion_service import WebsiteIngestionService
 from app.services.documents import ingestion, knowledge_base
 
 router = APIRouter(prefix="/documents", tags=["knowledge base"])
@@ -25,13 +27,20 @@ router = APIRouter(prefix="/documents", tags=["knowledge base"])
 
 @router.get("")
 async def list_documents(
+    request: Request,
+    websites: WebsiteIngestionService = Depends(get_website_ingestion_service),
     organization_id: UUID | None = Query(default=None),
     organization_id_camel: UUID | None = Query(default=None, alias="organizationId"),
 ):
     org_id = organization_id or organization_id_camel
     if org_id is None:
         raise HTTPException(422, "organization_id (or organizationId) query parameter is required.")
-    return {"sources": await knowledge_base.list_sources(str(org_id))}
+    organization = resolve_organization(request, str(org_id))
+    return {
+        "organization_id": organization,
+        "sources": await knowledge_base.list_sources(organization),
+        "websites": await websites.list_organization_websites(organization),
+    }
 
 
 @router.post("/{document_id}")

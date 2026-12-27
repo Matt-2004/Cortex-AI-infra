@@ -1,0 +1,6 @@
+# Optional AI Evaluation Framework dependencies (NEVER installed in production Docker image)
+scikit-learn>=1.5.0,<2.0.0
+pytest>=8.0.0,<10.0.0
+pytest-asyncio>=0.24.0,<2.0.0
+# Optional LLM observability export (uncomment only when EVAL_LANGFUSE_ENABLED=true):
+# langfuse>=2.50.0,<4.0.0

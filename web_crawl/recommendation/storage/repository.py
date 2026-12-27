@@ -21,6 +21,23 @@ logger = logging.getLogger("recommendation.storage")
 MIGRATION_PATH = Path(__file__).parent / "migrations" / "001_initial_recommendation_schema.sql"
 
 
+def _parse_pgvector_text(val: Any) -> np.ndarray | None:
+    """Parse a pgvector text literal (`'[0.1,0.2,...]'`) or sequence into float32 1-D array."""
+    if val is None:
+        return None
+    if isinstance(val, np.ndarray):
+        return val.astype(np.float32, copy=False).reshape(-1)
+    if isinstance(val, (list, tuple)):
+        return np.asarray(val, dtype=np.float32).reshape(-1)
+    if isinstance(val, str):
+        cleaned = val.strip().strip("[]")
+        if not cleaned:
+            return None
+        vec = np.fromstring(cleaned, sep=",", dtype=np.float32)
+        return vec if vec.size > 0 else None
+    return None
+
+
 class BaseRecommendationRepository(ABC):
     """Abstract storage interface ensuring website/tenant isolation and parameterized access."""
 
@@ -48,6 +65,21 @@ class BaseRecommendationRepository(ABC):
         entity_type: str | None = None,
     ) -> list[UniversalEntity]:
         pass
+
+    def list_entities_with_vectors(
+        self,
+        *,
+        website_id: str | None = None,
+        entity_type: str | None = None,
+        model_version: str | None = None,
+        max_rows: int = 2000,
+    ) -> tuple[list[UniversalEntity], dict[str, np.ndarray]] | None:
+        """Fetch entities and their embeddings in a single round-trip when catalog <= max_rows.
+
+        Returns None when unsupported or when catalog exceeds max_rows, signaling the caller
+        to fall back to separate list_entities + vector_search calls.
+        """
+        return None
 
     @abstractmethod
     def delete_entity(self, entity_id: str, *, website_id: str | None = None) -> bool:
@@ -166,6 +198,27 @@ class InMemoryRepository(BaseRecommendationRepository):
             results.append(ent)
         return results
 
+    def list_entities_with_vectors(
+        self,
+        *,
+        website_id: str | None = None,
+        entity_type: str | None = None,
+        model_version: str | None = None,
+        max_rows: int = 2000,
+    ) -> tuple[list[UniversalEntity], dict[str, np.ndarray]] | None:
+        results = self.list_entities(website_id=website_id, entity_type=entity_type)
+        if len(results) > max_rows:
+            return None
+        vectors: dict[str, np.ndarray] = {}
+        for ent in results:
+            rec = self._vectors.get(ent.id)
+            if rec is None:
+                continue
+            if model_version is not None and rec.model_version != model_version:
+                continue
+            vectors[ent.id] = rec.vector
+        return results, vectors
+
     def delete_entity(self, entity_id: str, *, website_id: str | None = None) -> bool:
         ent = self._entities.get(entity_id)
         if ent is None:
@@ -221,20 +274,20 @@ class PostgresRepository(BaseRecommendationRepository):
         self.embedding_dim = embedding_dim
 
     def _connect(self):
-        import psycopg
-        from pgvector.psycopg import register_vector
+        from web_crawl.recommendation.storage.pg_driver import connect_pg
 
-        conn = psycopg.connect(self.dsn)
-        register_vector(conn)
-        return conn
+        return connect_pg(self.dsn)
 
     def run_migrations(self) -> None:
+        from web_crawl.recommendation.storage.pg_driver import split_sql_statements
+
         sql = MIGRATION_PATH.read_text(encoding="utf-8")
         if self.embedding_dim != 512:
             sql = sql.replace("vector(512)", f"vector({int(self.embedding_dim)})")
         with self._connect() as conn:
             with conn.cursor() as cur:
-                cur.execute(sql)
+                for stmt in split_sql_statements(sql):
+                    cur.execute(stmt)
             conn.commit()
 
     def get_entity_hashes(self, website_id: str) -> dict[str, tuple[str, str | None]]:
@@ -279,7 +332,9 @@ class PostgresRepository(BaseRecommendationRepository):
                 else:
                     counts["updated"] += 1
 
-                vec = embeddings.get(ent.id).tolist() if (embeddings and ent.id in embeddings) else None
+                from web_crawl.recommendation.storage.pg_driver import format_pgvector
+
+                vec = format_pgvector(embeddings.get(ent.id)) if (embeddings and ent.id in embeddings) else None
                 cur.execute(
                     """
                     INSERT INTO rec_entities (
@@ -289,10 +344,10 @@ class PostgresRepository(BaseRecommendationRepository):
                         embedding, embedding_model_name, embedding_model_version, last_updated
                     )
                     VALUES (
-                        %s, %s, %s, %s, %s, %s, %s,
-                        %s::jsonb, %s::jsonb, %s, %s, %s,
+                        %s, %s, %s, %s, %s, %s, %s::text[],
+                        %s::jsonb, %s::jsonb, %s, %s, %s::text[],
                         %s::jsonb, %s, %s,
-                        %s, %s, %s, %s
+                        %s::vector, %s, %s, %s
                     )
                     ON CONFLICT (id) DO UPDATE SET
                         website_id = EXCLUDED.website_id,
@@ -342,7 +397,7 @@ class PostgresRepository(BaseRecommendationRepository):
                     cur.execute(
                         """
                         DELETE FROM rec_entities
-                        WHERE website_id = %s AND NOT (id = ANY(%s))
+                        WHERE website_id = %s AND NOT (id = ANY(%s::text[]))
                         """,
                         (prune_missing_for_website, incoming_ids),
                     )
@@ -421,6 +476,50 @@ class PostgresRepository(BaseRecommendationRepository):
             cur.execute(sql, params)
             return [self._row_to_entity(r) for r in cur.fetchall()]
 
+    def list_entities_with_vectors(
+        self,
+        *,
+        website_id: str | None = None,
+        entity_type: str | None = None,
+        model_version: str | None = None,
+        max_rows: int = 2000,
+    ) -> tuple[list[UniversalEntity], dict[str, np.ndarray]] | None:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if website_id is not None:
+            clauses.append("website_id = %s")
+            params.append(website_id)
+        if entity_type is not None:
+            clauses.append("entity_type = %s")
+            params.append(entity_type)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.append(max_rows + 1)
+        sql = f"""
+            SELECT id, website_id, entity_type, name, description, category, tags,
+                   attributes, relationships, semantic_text, source_url, image_urls,
+                   provenance, content_hash, schema_version, last_updated,
+                   embedding::text, embedding_model_version
+            FROM rec_entities
+            {where}
+            ORDER BY last_updated DESC
+            LIMIT %s
+        """
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(sql, params)
+            rows = cur.fetchall()
+        if len(rows) > max_rows:
+            return None
+        entities: list[UniversalEntity] = []
+        vectors: dict[str, np.ndarray] = {}
+        for row in rows:
+            ent = self._row_to_entity(row[:16])
+            entities.append(ent)
+            if row[16] is not None and (model_version is None or row[17] == model_version):
+                vec = _parse_pgvector_text(row[16])
+                if vec is not None:
+                    vectors[ent.id] = vec
+        return entities, vectors
+
     def delete_entity(self, entity_id: str, *, website_id: str | None = None) -> bool:
         sql = "DELETE FROM rec_entities WHERE id = %s"
         params: list[Any] = [entity_id]
@@ -447,8 +546,11 @@ class PostgresRepository(BaseRecommendationRepository):
         model_version: str | None = None,
         top_k: int = 50,
     ) -> list[tuple[str, float]]:
+        from web_crawl.recommendation.storage.pg_driver import format_pgvector
+
+        q_vec_lit = format_pgvector(query_vector)
         clauses = ["embedding IS NOT NULL"]
-        params: list[Any] = [query_vector.tolist()]
+        params: list[Any] = [q_vec_lit]
         if website_id is not None:
             clauses.append("website_id = %s")
             params.append(website_id)
@@ -458,9 +560,9 @@ class PostgresRepository(BaseRecommendationRepository):
         if allowed_ids is not None:
             if not allowed_ids:
                 return []
-            clauses.append("id = ANY(%s)")
+            clauses.append("id = ANY(%s::text[])")
             params.append(list(allowed_ids))
-        params.append(query_vector.tolist())
+        params.append(q_vec_lit)
         params.append(top_k)
         sql = f"""
             SELECT id, 1 - (embedding <=> %s::vector) AS similarity
@@ -489,7 +591,7 @@ class PostgresRepository(BaseRecommendationRepository):
         if allowed_ids is not None:
             if not allowed_ids:
                 return []
-            clauses.append("id = ANY(%s)")
+            clauses.append("id = ANY(%s::text[])")
             params.append(list(allowed_ids))
         params.append(top_k)
         sql = f"""

@@ -55,12 +55,28 @@ _TOKEN_RE = re.compile(
     r"[a-zA-Z0-9]+|[\u0E00-\u0E7F]+|[\u4E00-\u9FFF]|[\u3040-\u30FF]+|[\uAC00-\uD7AF]+|[\u0400-\u04FF]+|[\u0600-\u06FF]+"
 )
 
+# Common English stop words / filler words that must not create false keyword matches
+_QUERY_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "a", "an", "the", "to", "of", "for", "in", "on", "at", "by", "with", "from",
+        "is", "are", "was", "were", "be", "been", "am", "do", "does", "did",
+        "can", "could", "would", "should", "will", "may", "might",
+        "i", "me", "my", "you", "your", "we", "our", "it", "its",
+        "this", "that", "these", "those", "some", "any", "and", "or", "but", "not", "so", "if",
+        "about", "into", "how", "what", "which", "where", "who",
+        "give", "get", "make", "want", "need", "find", "show", "tell", "please",
+        "recommend", "suggest",
+    }
+)
 
-def tokenize_multilingual(text: str) -> list[str]:
+
+def tokenize_multilingual(text: str, *, drop_stopwords: bool = False) -> list[str]:
     """Tokenize Latin, Thai, CJK, Cyrillic, Arabic, and numeric keywords."""
     raw_tokens = _TOKEN_RE.findall((text or "").lower())
     out: list[str] = []
     for tok in raw_tokens:
+        if drop_stopwords and tok in _QUERY_STOPWORDS:
+            continue
         out.append(tok)
         # Add Thai/long-script 3-gram subwords so compound Thai phrases match cleanly
         if not tok.isascii() and len(tok) >= 4:
@@ -70,7 +86,7 @@ def tokenize_multilingual(text: str) -> list[str]:
 
 
 class SparseRetriever:
-    """BM25Okapi sparse retriever (and PostgreSQL FTS when backed by PostgresRepository)."""
+    """BM25Okapi sparse retriever (and PostgreSQL FTS delegation for very large catalogs)."""
 
     def __init__(self, repository: BaseRecommendationRepository | None = None) -> None:
         self.repository = repository
@@ -86,20 +102,23 @@ class SparseRetriever:
         if not query_text.strip() or not candidates:
             return []
 
-        if isinstance(self.repository, PostgresRepository):
+        # Strip stop words so filler phrases ("give me ... to make a ...") never falsely match catalog text
+        query_tokens = tokenize_multilingual(query_text, drop_stopwords=True)
+        if not query_tokens:
+            return []
+
+        # Only hit Postgres FTS for very large catalogs (> 2000); for smaller catalogs already in memory,
+        # in-memory BM25 avoids an extra DB round-trip and respects stop-word filtering.
+        if isinstance(self.repository, PostgresRepository) and len(candidates) > 2000:
             allowed_ids = {c.id for c in candidates}
             pg_hits = self.repository.fts_search(
-                query_text,
+                " ".join(query_tokens),
                 allowed_ids=allowed_ids,
                 website_id=website_id,
                 top_k=top_k,
             )
             if pg_hits:
                 return pg_hits
-
-        query_tokens = tokenize_multilingual(query_text)
-        if not query_tokens:
-            return []
 
         corpus_tokens: list[list[str]] = []
         for ent in candidates:
