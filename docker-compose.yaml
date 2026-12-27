@@ -1,7 +1,7 @@
 # Cortex AI Infra — Production Docker Compose
 #
-# - Uses the backend PostgreSQL + pgvector database configured by `Host` in `.env` (no local DB migrations run).
-# - Redis is disabled in production by default (kept in `docker-compose.local.yaml` for local dev).
+# - Uses the backend PostgreSQL + pgvector database configured by `Host` in `.env`.
+# - Redis is disabled in production by default.
 
 services:
   rag-service:
@@ -9,7 +9,7 @@ services:
       context: .
       args:
         TF_PACKAGE: ${TF_PACKAGE:-}
-        INSTALL_BROWSER: "${INSTALL_BROWSER:-false}"
+        INSTALL_BROWSER: "${INSTALL_BROWSER:-true}"
     container_name: cortex-ai-infra
     ports:
       - "${API_PORT:-8000}:8000"

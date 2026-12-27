@@ -13,7 +13,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.core.config import CORS_ORIGINS, LOCAL_STORAGE_ENABLED
+from app.core.config import CORS_ORIGINS
 from app.core.errors import ServiceError
 from app.core.logs import log
 from app.core.rate_limit import SlidingWindowRateLimiter
@@ -150,11 +150,6 @@ def create_app(
 
     # Existing RAG & knowledge-base routes (preserved)
     application.include_router(chat.router)
-    if LOCAL_STORAGE_ENABLED:
-        # Local development only: stores raw uploaded files in local pgvector instead of S3/.NET backend
-        from app.routers import local_documents
-
-        application.include_router(local_documents.router)
     application.include_router(documents.router)
 
     # Unified AI API v1 routes (/api/v1/intent, /api/v1/crawl, /api/v1/ai)

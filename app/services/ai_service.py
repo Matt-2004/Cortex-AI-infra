@@ -11,17 +11,14 @@ from __future__ import annotations
 
 import inspect
 import json
-import re
 from typing import Any, Protocol
-from urllib.parse import urlparse
-from uuid import NAMESPACE_URL, UUID, uuid5
+from uuid import UUID
 
 from app.core import config
 from app.core.errors import ValidationServiceError
 from app.core.logs import log
 from app.services.chat.answer import answer_stream, sse
 from app.services.crawl_service import CrawlService
-from app.services.documents import local_storage
 from app.services.intent_service import IntentService
 from app.services.recommendation_service import RecommendationService
 
@@ -312,52 +309,8 @@ class AIService:
             ),
         }
 
-    async def _index_crawled_policy_local(
-        self,
-        *,
-        crawl_result: dict[str, Any],
-        organization_id: str | None,
-    ) -> dict[str, Any]:
-        """In local dev mode only, chunk & embed crawled page prose into local pgvector document_chunks."""
-        if not organization_id:
-            return {
-                "indexed": False,
-                "reason": "organization_id not provided; skipped policy vector indexing.",
-            }
-        if not config.LOCAL_STORAGE_ENABLED:
-            return {
-                "indexed": False,
-                "reason": "Policy URL indexing is enabled in local dev mode (APP_ENV=local); production uses AWS SQS + S3.",
-            }
-
-        data = crawl_result.get("data") or {}
-        main_content = data.get("main_content") or {}
-        title = (main_content.get("title") or (data.get("page_metadata") or {}).get("title") or "").strip()
-        text = (main_content.get("text") or "").strip()
-        if not text:
-            return {"indexed": False, "reason": "No readable prose text extracted from page."}
-
-        final_url = crawl_result.get("final_url") or crawl_result.get("url") or "crawled-page"
-        parsed = urlparse(final_url)
-        slug = re.sub(r"[^a-zA-Z0-9._-]+", "_", f"{parsed.hostname or 'site'}{parsed.path or ''}").strip("_")
-        file_name = f"{slug[:80] or 'crawled_page'}.md"
-
-        markdown_parts = [f"# {title}\n" if title else "", f"Source URL: {final_url}\n\n", text]
-        payload_bytes = "".join(markdown_parts).encode("utf-8")
-
-        # Deterministic document UUID per (organization_id, final_url) so re-crawls replace chunks idempotently
-        doc_id = str(uuid5(NAMESPACE_URL, f"{organization_id}:{final_url}"))
-        indexed = await local_storage.upload_and_index(
-            file_name=file_name,
-            data=payload_bytes,
-            uploaded_content_type="text/markdown; charset=utf-8",
-            organization_id=str(organization_id),
-            document_id=doc_id,
-        )
-        return {"indexed": True, **indexed}
-
     async def crawl_and_ingest(self, request: Any) -> dict[str, Any]:
-        """Development URL ingestion workflow: Crawl -> Embed -> Store in Vector DB(s)."""
+        """Single-URL crawl + product/entity indexing workflow."""
         url = (getattr(request, "url", None) or "").strip()
         website_id = getattr(request, "website_id", None)
         organization_id = getattr(request, "organization_id", None)
@@ -397,14 +350,10 @@ class AIService:
 
         policy_indexed: dict[str, Any] | None = None
         if index_policy and crawl_result.get("success"):
-            try:
-                policy_indexed = await self._index_crawled_policy_local(
-                    crawl_result=crawl_result,
-                    organization_id=str(organization_id) if organization_id else None,
-                )
-            except Exception as exc:
-                log.warning("Policy vector indexing skipped/failed for %s: %s", url, exc)
-                policy_indexed = {"indexed": False, "reason": str(exc)}
+            policy_indexed = {
+                "indexed": False,
+                "reason": "Use POST /api/v1/websites/ingest for website policy indexing or AWS SQS + S3 for uploaded files.",
+            }
 
         return {
             "success": bool(crawl_result.get("success")),
@@ -473,15 +422,6 @@ class AIService:
                     website_id=website_id,
                     source_url=crawl_result.get("final_url") or crawl_result.get("url"),
                 )
-            # In local dev mode with organization_id, also index crawled policy prose into local pgvector
-            if crawl_result.get("success") and organization_id and config.LOCAL_STORAGE_ENABLED:
-                try:
-                    await self._index_crawled_policy_local(
-                        crawl_result=crawl_result,
-                        organization_id=str(organization_id),
-                    )
-                except Exception as exc:
-                    log.warning("Local policy indexing skipped during ai/process crawl: %s", exc)
 
         canonical_intent = intent_result.get("canonical_intent")
         if not canonical_intent:
@@ -605,14 +545,6 @@ class AIService:
                         website_id=website_id,
                         source_url=crawl_result.get("final_url") or crawl_result.get("url"),
                     )
-                if crawl_result.get("success") and organization_id and config.LOCAL_STORAGE_ENABLED:
-                    try:
-                        await self._index_crawled_policy_local(
-                            crawl_result=crawl_result,
-                            organization_id=str(organization_id),
-                        )
-                    except Exception as exc:
-                        log.warning("Local policy indexing skipped during stream crawl: %s", exc)
                 yield sse("crawl", crawl_result)
 
             canonical_intent = intent_result.get("canonical_intent")

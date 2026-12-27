@@ -1,0 +1,61 @@
+{
+  "name": "retrieval_hybrid_starter_v1",
+  "component": "retrieval",
+  "version": "1.0.0",
+  "description": "Synthetic retrieval evaluation dataset with graded relevance labels for comparing keyword, dense, hybrid, and hybrid+rerank.",
+  "cases": [
+    {
+      "id": "ret_001",
+      "component": "retrieval",
+      "input": {
+        "query": "return policy window for opened items",
+        "top_k": 3,
+        "corpus": [
+          {"id": "doc_return", "title": "Return and Refund Policy", "content": "Unopened and gently opened items may be returned within 30 calendar days for a full refund with receipt."},
+          {"id": "doc_shipping", "title": "Shipping Rates and Delivery", "content": "Standard shipping is free on orders over $75 and takes 3 to 5 business days."},
+          {"id": "doc_warranty", "title": "Hardware Warranty Coverage", "content": "All electronics carry a 2-year manufacturer warranty covering manufacturing defects."},
+          {"id": "doc_privacy", "title": "Data Privacy Policy", "content": "We encrypt customer data at rest and never sell personal email addresses to third parties."},
+          {"id": "doc_membership", "title": "Gym Membership Cancellation", "content": "Monthly fitness memberships may be paused or cancelled with 7 days advance notice and zero cancellation fee."},
+          {"id": "doc_hours", "title": "Store Hours and Contact", "content": "Customer support operates Monday through Saturday from 9:00 AM to 6:00 PM."}
+        ]
+      },
+      "expected": {"relevant_ids": {"doc_return": 2.0}},
+      "metadata": {"difficulty": "easy", "source": "synthetic", "dataset_version": "1.0.0", "category": "policy"}
+    },
+    {
+      "id": "ret_002",
+      "component": "retrieval",
+      "input": {"query": "free standard shipping threshold", "top_k": 3},
+      "expected": {"relevant_ids": {"doc_shipping": 2.0}},
+      "metadata": {"difficulty": "easy", "source": "synthetic", "dataset_version": "1.0.0", "category": "shipping"}
+    },
+    {
+      "id": "ret_003",
+      "component": "retrieval",
+      "input": {"query": "manufacturer defect electronics warranty years", "top_k": 3},
+      "expected": {"relevant_ids": {"doc_warranty": 2.0, "doc_return": 1.0}},
+      "metadata": {"difficulty": "medium", "source": "synthetic", "dataset_version": "1.0.0", "category": "warranty"}
+    },
+    {
+      "id": "ret_004",
+      "component": "retrieval",
+      "input": {"query": "pause or cancel monthly fitness membership notice", "top_k": 3},
+      "expected": {"relevant_ids": {"doc_membership": 2.0}},
+      "metadata": {"difficulty": "easy", "source": "synthetic", "dataset_version": "1.0.0", "category": "membership"}
+    },
+    {
+      "id": "ret_005",
+      "component": "retrieval",
+      "input": {"query": "customer support operating hours Saturday", "top_k": 3},
+      "expected": {"relevant_ids": {"doc_hours": 2.0}},
+      "metadata": {"difficulty": "easy", "source": "synthetic", "dataset_version": "1.0.0", "category": "contact"}
+    },
+    {
+      "id": "ret_006",
+      "component": "retrieval",
+      "input": {"query": "do you sell personal email addresses data privacy", "top_k": 3},
+      "expected": {"relevant_ids": {"doc_privacy": 2.0}},
+      "metadata": {"difficulty": "easy", "source": "synthetic", "dataset_version": "1.0.0", "category": "privacy"}
+    }
+  ]
+}

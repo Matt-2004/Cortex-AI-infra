@@ -1,0 +1,60 @@
+{
+  "name": "recommendation_multidomain_starter_v1",
+  "component": "recommendation",
+  "version": "1.0.0",
+  "description": "Synthetic starter recommendation evaluation dataset with graded relevance labels, hard budget/category constraints, and irrelevant-query rejection checks.",
+  "cases": [
+    {
+      "id": "rec_001_budget_course",
+      "component": "recommendation",
+      "input": {
+        "website_id": "fitlab_eval",
+        "query": "Recommend a beginner strength training course under $60",
+        "top_k": 3,
+        "catalog": [
+          {"entity_type": "course", "name": "Beginner Strength Training", "description": "8-week muscle building workout program for beginners.", "category": "Strength Training", "price": {"amount": 49, "currency": "USD"}, "rating": 4.9, "difficulty": "beginner"},
+          {"entity_type": "course", "name": "Pro Powerlifting Bootcamp", "description": "Advanced barbell strength program for experienced lifters.", "category": "Strength Training", "price": {"amount": 199, "currency": "USD"}, "rating": 4.8, "difficulty": "advanced"},
+          {"entity_type": "course", "name": "Morning Yoga Mobility", "description": "Daily flexibility and breathing yoga sessions for beginners.", "category": "Yoga", "price": {"amount": 35, "currency": "USD"}, "rating": 4.7, "difficulty": "beginner"},
+          {"entity_type": "course", "name": "HIIT Fat Burn Express", "description": "High intensity interval cardio workouts at home.", "category": "HIIT", "price": {"amount": 45, "currency": "USD"}, "rating": 4.6, "difficulty": "intermediate"},
+          {"entity_type": "product", "name": "TrailMax Running Shoes", "description": "Lightweight cushioned running shoes for daily training.", "category": "Footwear", "price": {"amount": 89, "currency": "USD"}, "rating": 4.8},
+          {"entity_type": "product", "name": "CarbonPro Marathon Shoes", "description": "Elite carbon-plated racing shoes.", "category": "Footwear", "price": {"amount": 240, "currency": "USD"}, "rating": 4.9}
+        ]
+      },
+      "expected": {
+        "constraints": {"max_price": 60, "entity_type": "course"},
+        "graded_relevance": {"beginner strength training": 3.0, "hiit fat burn express": 1.0}
+      },
+      "metadata": {"difficulty": "easy", "source": "synthetic", "dataset_version": "1.0.0", "category": "budget_course"}
+    },
+    {
+      "id": "rec_002_yoga",
+      "component": "recommendation",
+      "input": {"website_id": "fitlab_eval", "query": "beginner yoga flexibility course under $50", "top_k": 3},
+      "expected": {
+        "constraints": {"max_price": 50, "entity_type": "course"},
+        "graded_relevance": {"morning yoga mobility": 3.0}
+      },
+      "metadata": {"difficulty": "easy", "source": "synthetic", "dataset_version": "1.0.0", "category": "category_match"}
+    },
+    {
+      "id": "rec_003_running_shoes",
+      "component": "recommendation",
+      "input": {"website_id": "fitlab_eval", "query": "running shoes under $150", "top_k": 3},
+      "expected": {
+        "constraints": {"max_price": 150},
+        "graded_relevance": {"trailmax running shoes": 3.0}
+      },
+      "metadata": {"difficulty": "easy", "source": "synthetic", "dataset_version": "1.0.0", "category": "budget_product"}
+    },
+    {
+      "id": "rec_004_impossible_budget",
+      "component": "recommendation",
+      "input": {"website_id": "fitlab_eval", "query": "course under $5", "top_k": 3},
+      "expected": {
+        "expect_empty": true,
+        "constraints": {"max_price": 5}
+      },
+      "metadata": {"difficulty": "medium", "source": "synthetic", "dataset_version": "1.0.0", "category": "strict_no_relaxation"}
+    }
+  ]
+}

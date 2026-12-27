@@ -15,13 +15,15 @@ __pycache__/
 .vscode/
 .git/
 
-# notebooks, tests, benchmarks, diagrams, and scratch artifacts not needed in runtime image
+# notebooks, tests, evaluation, benchmarks, diagrams, and scratch artifacts not needed in runtime image
 *.ipynb
 .github/
 benchmarks/
 crawler/
 diagrams/
+evaluation/
 notebooks/
+requirements-eval.txt
 tests/
 web_crawl/.rec_cache/
 web_crawl/output*.json
@@ -29,5 +31,4 @@ web_crawl/recommendations.json
 .cortex_search_urls.json
 results.json
 *.pdf
-docker/
-docker-compose*.yaml
+docker-compose.yaml

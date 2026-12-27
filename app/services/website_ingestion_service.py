@@ -111,11 +111,12 @@ class WebsiteIngestionService:
             await asyncio.to_thread(self._embeddings.load)
             if (
                 isinstance(self._store, PostgresIngestionStore)
-                and (config.LOCAL_STORAGE_ENABLED or config.AUTO_CREATE_AI_TABLES)
+                and config.AUTO_CREATE_AI_TABLES
             ):
                 await asyncio.to_thread(self._store.run_migrations)
 
-            # Worker restart recovery: mark stale in-progress jobs cleanly as failed for safe retry
+            # Worker restart recovery: mark stale in-progress jobs AND websites cleanly
+            # so a container restart never leaves `ing_websites` permanently stuck at `crawling`.
             stale_jobs = self._store.list_incomplete_jobs()
             for stale in stale_jobs:
                 stale.status = JobStatus.FAILED
@@ -123,6 +124,28 @@ class WebsiteIngestionService:
                 stale.completed_at = _utc_now()
                 stale.updated_at = stale.completed_at
                 self._store.upsert_job(stale)
+
+            stale_websites = self._store.list_incomplete_websites()
+            for site in stale_websites:
+                has_existing_data = bool(
+                    site.capabilities.recommendation.get("ready")
+                    or site.capabilities.policy_question.get("ready")
+                )
+                if has_existing_data:
+                    site.status = JobStatus.READY
+                    site.warnings = list(
+                        dict.fromkeys(
+                            site.warnings
+                            + ["Previous crawl/refresh was interrupted by worker restart; existing indexed data preserved."]
+                        )
+                    )
+                else:
+                    site.status = JobStatus.FAILED
+                    site.errors = list(
+                        dict.fromkeys(site.errors + ["Interrupted by worker restart; submit refresh to resume."])
+                    )
+                site.updated_at = _utc_now()
+                self._store.upsert_website(site)
 
             self._ready = True
             self._load_error = None

@@ -485,3 +485,78 @@ async def test_incremental_refresh_304_update_404_prune_and_503_preserve() -> No
         assert "https://gearpeak.demo.test/products/aerolite-jacket" not in pages_after
     finally:
         await crawler3.close()
+
+
+@pytest.mark.asyncio
+async def test_startup_recovery_clears_stuck_crawling_websites() -> None:
+    """Worker restart recovery must reconcile BOTH `ing_jobs` AND `ing_websites` so sites never stick at `crawling`."""
+    from app.services.recommendation_service import RecommendationService
+    from app.services.website_ingestion_service import WebsiteIngestionService
+    from website_ingestion.schemas import WebsiteCapabilities
+
+    store = InMemoryIngestionStore()
+    # Case 1: Website had prior indexed data, then a refresh got interrupted mid-crawl
+    store.upsert_website(
+        WebsiteRecord(
+            website_id="fitlab-existing",
+            tenant_id="t1",
+            root_url="https://fitlab.example",
+            canonical_root_url="https://fitlab.example",
+            domain="fitlab.example",
+            status=JobStatus.CRAWLING,
+            latest_job_id="job_1",
+            capabilities=WebsiteCapabilities(recommendation={"ready": True, "entities": 20}),
+        )
+    )
+    store.upsert_job(
+        IngestionJobRecord(
+            job_id="job_1",
+            website_id="fitlab-existing",
+            tenant_id="t1",
+            url="https://fitlab.example",
+            status=JobStatus.CRAWLING,
+            is_refresh=True,
+        )
+    )
+
+    # Case 2: Brand new website with no indexed data yet, interrupted mid-crawl (job already failed earlier)
+    store.upsert_website(
+        WebsiteRecord(
+            website_id="newsite-empty",
+            tenant_id="t1",
+            root_url="https://newsite.example",
+            canonical_root_url="https://newsite.example",
+            domain="newsite.example",
+            status=JobStatus.CRAWLING,
+            latest_job_id="job_2",
+        )
+    )
+    store.upsert_job(
+        IngestionJobRecord(
+            job_id="job_2",
+            website_id="newsite-empty",
+            tenant_id="t1",
+            url="https://newsite.example",
+            status=JobStatus.FAILED,
+        )
+    )
+
+    emb = SharedEmbeddingService(backend="hash", dimension=512)
+    svc = WebsiteIngestionService(
+        recommendation_service=RecommendationService(),
+        store=store,
+        embedding_service=emb,
+    )
+    await svc.startup()
+
+    # Job 1 marked failed; Website 1 restored to READY because prior indexed data exists
+    job1 = store.get_job("job_1")
+    site1 = store.get_website("fitlab-existing")
+    assert job1 is not None and job1.status == JobStatus.FAILED
+    assert site1 is not None and site1.status == JobStatus.READY
+    assert any("interrupted" in w.lower() for w in site1.warnings)
+
+    # Website 2 had no prior data -> marked FAILED instead of stuck at CRAWLING
+    site2 = store.get_website("newsite-empty")
+    assert site2 is not None and site2.status == JobStatus.FAILED
+    assert any("interrupted" in e.lower() for e in site2.errors)

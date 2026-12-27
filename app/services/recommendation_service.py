@@ -201,7 +201,7 @@ class RecommendationService:
                 # Ensure dedicated `rec_*` pgvector tables exist (idempotent IF NOT EXISTS; never touches `public.*`)
                 if (
                     self._rec_config.storage.backend == "postgres"
-                    and (config.LOCAL_STORAGE_ENABLED or config.AUTO_CREATE_AI_TABLES)
+                    and config.AUTO_CREATE_AI_TABLES
                     and hasattr(self._pipeline.repository, "run_migrations")
                 ):
                     await asyncio.to_thread(self._pipeline.repository.run_migrations)

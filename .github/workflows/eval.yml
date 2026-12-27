@@ -1,0 +1,92 @@
+name: Cortex AI Evaluation & Regression Suite
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - "**.md"
+      - "diagrams/**"
+  schedule:
+    # Weekly comprehensive offline benchmark every Sunday 03:00 UTC
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      component:
+        description: "Component to evaluate (all, intent, crawling, retrieval, rag, recommendation, end_to_end, cache, performance)"
+        required: false
+        default: "all"
+        type: string
+      use_live_models:
+        description: "Enable live Voyage/Groq API calls (requires secrets)"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+concurrency:
+  group: eval-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline-evaluation:
+    name: Validate Datasets, Tests & Offline Evaluation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install lightweight runtime + evaluation dependencies
+        run: |
+          python -m pip install --upgrade pip
+          sed '/^crawl4ai[<=>]/d' requirements.txt > /tmp/ci-req.txt
+          pip install -r /tmp/ci-req.txt -r requirements-eval.txt
+          if [ "${{ github.event.inputs.use_live_models || 'false' }}" = "true" ]; then
+            pip install "tensorflow-cpu>=2.18.0,<2.20.0"
+          fi
+
+      - name: Compile check (runtime + evaluation)
+        run: python -m compileall -q app intent_classification web_crawl website_ingestion infrastructure evaluation
+
+      - name: Validate evaluation datasets (schema, duplicates, train/eval leakage)
+        run: python -m evaluation.cli validate-datasets
+
+      - name: Run unit & evaluation tests
+        run: pytest -q
+
+      - name: Run AI evaluation suite
+        env:
+          VOYAGE_API_KEY: ${{ secrets.VOYAGE_API_KEY || '' }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY || '' }}
+        run: |
+          LIVE_FLAGS=""
+          if [ "${{ github.event.inputs.use_live_models || 'false' }}" = "true" ]; then
+            LIVE_FLAGS="--use-live-models --enable-judge"
+          fi
+          python -m evaluation.cli run \
+            --component "${{ github.event.inputs.component || 'all' }}" \
+            --run-id "ci_${{ github.run_number }}" \
+            --output-format all \
+            $LIVE_FLAGS
+
+      - name: Publish scorecard to GitHub Actions Summary
+        if: always()
+        run: |
+          if [ -f "evaluation/reports/artifacts/ci_${{ github.run_number }}.md" ]; then
+            cat "evaluation/reports/artifacts/ci_${{ github.run_number }}.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload evaluation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cortex-eval-report-${{ github.run_number }}
+          path: evaluation/reports/artifacts/
+          retention-days: 30

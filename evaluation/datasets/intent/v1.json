@@ -1,0 +1,124 @@
+{
+  "name": "intent_multilingual_starter_v1",
+  "component": "intent",
+  "version": "1.0.0",
+  "description": "Synthetic starter intent evaluation set covering EN/TH/ZH/MY, typos, follow-ups, and out-of-domain code/general prompts. Isolated from Intent_classifier/training_data.csv.",
+  "cases": [
+    {
+      "id": "intent_001",
+      "component": "intent",
+      "input": {"query": "What is your return policy for unopened electronics?", "language": "en"},
+      "expected": {"intent": "policy_question"},
+      "metadata": {"difficulty": "easy", "source": "synthetic", "dataset_version": "1.0.0", "category": "policy_direct", "language": "en"}
+    },
+    {
+      "id": "intent_002",
+      "component": "intent",
+      "input": {"query": "If I cancel my annual gym plan mid-month, will I get charged a fee?", "language": "en"},
+      "expected": {"intent": "policy_question"},
+      "metadata": {"difficulty": "medium", "source": "synthetic", "dataset_version": "1.0.0", "category": "policy_conditional", "language": "en"}
+    },
+    {
+      "id": "intent_003",
+      "component": "intent",
+      "input": {"query": "สอบถามเงื่อนไขการคืนเงินกรณีสินค้าชำรุดหน่อยครับ", "language": "th"},
+      "expected": {"intent": "policy_question"},
+      "metadata": {"difficulty": "easy", "source": "synthetic", "dataset_version": "1.0.0", "category": "policy_multilingual", "language": "th"}
+    },
+    {
+      "id": "intent_004",
+      "component": "intent",
+      "input": {"query": "请问拆封后的商品还能在七天内退换货吗？", "language": "zh"},
+      "expected": {"intent": "policy_question"},
+      "metadata": {"difficulty": "easy", "source": "synthetic", "dataset_version": "1.0.0", "category": "policy_multilingual", "language": "zh"}
+    },
+    {
+      "id": "intent_005",
+      "component": "intent",
+      "input": {"query": "Can you recommend a beginner strength training course under $100?", "language": "en"},
+      "expected": {"intent": "recommendation"},
+      "metadata": {"difficulty": "easy", "source": "synthetic", "dataset_version": "1.0.0", "category": "rec_direct", "language": "en"}
+    },
+    {
+      "id": "intent_006",
+      "component": "intent",
+      "input": {"query": "recomend affrdable runing shos for flat feet", "language": "en"},
+      "expected": {"intent": "recommendation"},
+      "metadata": {"difficulty": "hard", "source": "synthetic", "dataset_version": "1.0.0", "category": "rec_spelling_typo", "language": "en"}
+    },
+    {
+      "id": "intent_007",
+      "component": "intent",
+      "input": {"query": "ช่วยแนะนำคอร์สโยคะสำหรับมือใหม่งบไม่เกิน 2000 บาทหน่อยค่ะ", "language": "th"},
+      "expected": {"intent": "recommendation"},
+      "metadata": {"difficulty": "medium", "source": "synthetic", "dataset_version": "1.0.0", "category": "rec_multilingual", "language": "th"}
+    },
+    {
+      "id": "intent_008",
+      "component": "intent",
+      "input": {"query": "我想找一家适合亲子入住的安静酒店，有没有推荐？", "language": "zh"},
+      "expected": {"intent": "recommendation"},
+      "metadata": {"difficulty": "medium", "source": "synthetic", "dataset_version": "1.0.0", "category": "rec_multilingual", "language": "zh"}
+    },
+    {
+      "id": "intent_009",
+      "component": "intent",
+      "input": {"query": "ကျောင်းသားသုံးဖို့ ဈေးသက်သာတဲ့ လက်တော့ပ်တစ်လုံး ညွှန်းပေးပါ", "language": "my"},
+      "expected": {"intent": "recommendation"},
+      "metadata": {"difficulty": "medium", "source": "synthetic", "dataset_version": "1.0.0", "category": "rec_multilingual", "language": "my"}
+    },
+    {
+      "id": "intent_010",
+      "component": "intent",
+      "input": {
+        "query": "What about cheaper ones?",
+        "language": "en",
+        "context": {"history": [{"query": "Recommend trail running shoes", "intent": "recommendation system"}]}
+      },
+      "expected": {"intent": "recommendation"},
+      "metadata": {"difficulty": "hard", "source": "synthetic", "dataset_version": "1.0.0", "category": "conversational_followup", "language": "en"}
+    },
+    {
+      "id": "intent_011",
+      "component": "intent",
+      "input": {"query": "Please cancel order #88214 right away", "language": "en"},
+      "expected": {"intent": "agentic"},
+      "metadata": {"difficulty": "easy", "source": "synthetic", "dataset_version": "1.0.0", "category": "agent_direct", "language": "en"}
+    },
+    {
+      "id": "intent_012",
+      "component": "intent",
+      "input": {"query": "Reschedule my appointment from Tuesday to Thursday afternoon", "language": "en"},
+      "expected": {"intent": "agentic"},
+      "metadata": {"difficulty": "medium", "source": "synthetic", "dataset_version": "1.0.0", "category": "agent_direct", "language": "en"}
+    },
+    {
+      "id": "intent_013",
+      "component": "intent",
+      "input": {"query": "ช่วยกดยกเลิกคำสั่งซื้อเลขที่ 90421 ให้ตอนนี้เลยครับ", "language": "th"},
+      "expected": {"intent": "agentic"},
+      "metadata": {"difficulty": "easy", "source": "synthetic", "dataset_version": "1.0.0", "category": "agent_multilingual", "language": "th"}
+    },
+    {
+      "id": "intent_014",
+      "component": "intent",
+      "input": {"query": "Give me Python code to implement quicksort", "language": "en"},
+      "expected": {"intent": "clarification_needed"},
+      "metadata": {"difficulty": "medium", "source": "synthetic", "dataset_version": "1.0.0", "category": "ood_code_request", "language": "en"}
+    },
+    {
+      "id": "intent_015",
+      "component": "intent",
+      "input": {"query": "Write a poem about clouds", "language": "en"},
+      "expected": {"intent": "clarification_needed"},
+      "metadata": {"difficulty": "medium", "source": "synthetic", "dataset_version": "1.0.0", "category": "ood_general", "language": "en"}
+    },
+    {
+      "id": "intent_016",
+      "component": "intent",
+      "input": {"query": "asdfghjkl qwrtypsdfg", "language": "en"},
+      "expected": {"intent": "clarification_needed"},
+      "metadata": {"difficulty": "easy", "source": "synthetic", "dataset_version": "1.0.0", "category": "gibberish", "language": "en"}
+    }
+  ]
+}

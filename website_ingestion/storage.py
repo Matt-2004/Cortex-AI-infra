@@ -48,6 +48,9 @@ class BaseIngestionStore(ABC):
     @abstractmethod
     def list_incomplete_jobs(self) -> list[IngestionJobRecord]: ...
 
+    def list_incomplete_websites(self) -> list[WebsiteRecord]:
+        return []
+
     @abstractmethod
     def upsert_pages(self, website_id: str, pages: list[CrawlPageIR]) -> None: ...
 
@@ -148,6 +151,16 @@ class InMemoryIngestionStore(BaseIngestionStore):
         }
         with self._lock:
             return [j.model_copy(deep=True) for j in self._jobs.values() if j.status not in terminal]
+
+    def list_incomplete_websites(self) -> list[WebsiteRecord]:
+        terminal = {
+            JobStatus.READY,
+            JobStatus.PARTIALLY_READY,
+            JobStatus.FAILED,
+            JobStatus.CANCELLED,
+        }
+        with self._lock:
+            return [w.model_copy(deep=True) for w in self._websites.values() if w.status not in terminal]
 
     def upsert_pages(self, website_id: str, pages: list[CrawlPageIR]) -> None:
         with self._lock:
@@ -433,6 +446,30 @@ class PostgresIngestionStore(BaseIngestionStore):
             return [{"website_id": site, "root_url": url, "status": status}
                     for site, url, status in cur.fetchall()]
 
+    @staticmethod
+    def _row_to_website(row: tuple[Any, ...]) -> WebsiteRecord:
+        return WebsiteRecord.model_validate(
+            {
+                "website_id": row[0],
+                "tenant_id": row[1],
+                "root_url": row[2],
+                "canonical_root_url": row[3],
+                "domain": row[4],
+                "language": row[5],
+                "status": row[6],
+                "index_version": row[7],
+                "entity_index_version": row[8],
+                "document_index_version": row[9],
+                "latest_job_id": row[10],
+                "statistics": row[11] or {},
+                "capabilities": row[12] or {},
+                "warnings": row[13] or [],
+                "errors": row[14] or [],
+                "created_at": row[15].isoformat() if hasattr(row[15], "isoformat") else str(row[15]),
+                "updated_at": row[16].isoformat() if hasattr(row[16], "isoformat") else str(row[16]),
+            }
+        )
+
     def get_website(self, website_id: str, *, tenant_id: str | None = None) -> WebsiteRecord | None:
         with self._connect() as conn, conn.cursor() as cur:
             if tenant_id is not None:
@@ -458,27 +495,20 @@ class PostgresIngestionStore(BaseIngestionStore):
             row = cur.fetchone()
             if not row:
                 return None
-            return WebsiteRecord.model_validate(
-                {
-                    "website_id": row[0],
-                    "tenant_id": row[1],
-                    "root_url": row[2],
-                    "canonical_root_url": row[3],
-                    "domain": row[4],
-                    "language": row[5],
-                    "status": row[6],
-                    "index_version": row[7],
-                    "entity_index_version": row[8],
-                    "document_index_version": row[9],
-                    "latest_job_id": row[10],
-                    "statistics": row[11] or {},
-                    "capabilities": row[12] or {},
-                    "warnings": row[13] or [],
-                    "errors": row[14] or [],
-                    "created_at": row[15].isoformat() if hasattr(row[15], "isoformat") else str(row[15]),
-                    "updated_at": row[16].isoformat() if hasattr(row[16], "isoformat") else str(row[16]),
-                }
+            return self._row_to_website(row)
+
+    def list_incomplete_websites(self) -> list[WebsiteRecord]:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT website_id, tenant_id, root_url, canonical_root_url, domain, language,
+                       status, index_version, entity_index_version, document_index_version,
+                       latest_job_id, statistics, capabilities, warnings, errors, created_at, updated_at
+                FROM ing_websites
+                WHERE status NOT IN ('ready', 'partially_ready', 'failed', 'cancelled')
+                """
             )
+            return [self._row_to_website(r) for r in cur.fetchall()]
 
     def upsert_job(self, job: IngestionJobRecord) -> None:
         with self._connect() as conn, conn.cursor() as cur:
